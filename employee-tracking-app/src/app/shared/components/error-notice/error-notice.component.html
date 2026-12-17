@@ -1,0 +1,9 @@
+@if (message()) {
+<div class="error-banner" role="alert">
+  <mat-icon>{{ icon() }}</mat-icon>
+  <div class="copy">
+    <strong>{{ lead() }}</strong>
+    @if (rest()) { <span>{{ rest() }}</span> }
+  </div>
+</div>
+}

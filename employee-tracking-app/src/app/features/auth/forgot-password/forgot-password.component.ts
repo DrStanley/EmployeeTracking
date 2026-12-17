@@ -5,11 +5,12 @@ import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../../core/auth/auth.service';
 import { apiErrorMessage } from '../../../core/http/api-error';
+import { ErrorNoticeComponent } from '../../../shared/components/error-notice/error-notice.component';
 
 @Component({
   selector: 'app-forgot-password',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, MatIconModule],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, MatIconModule, ErrorNoticeComponent],
   templateUrl: './forgot-password.component.html',
   styleUrl: '../login/login.component.scss'
 })

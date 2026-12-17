@@ -8,12 +8,7 @@
     <h2>Create your account</h2>
     <p class="subtitle">New accounts are employees. An admin assigns manager access.</p>
 
-    @if (store.error()) {
-    <div class="error-banner">
-      <mat-icon>error_outline</mat-icon>
-      <span>{{ store.error() }}</span>
-    </div>
-    }
+    <app-error-notice [message]="store.error()" />
 
     <form [formGroup]="form" (ngSubmit)="submit()" class="form">
       <div class="row">

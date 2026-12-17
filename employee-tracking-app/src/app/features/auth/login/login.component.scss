@@ -48,20 +48,6 @@ h2 { margin-bottom: 4px; }
   margin-bottom: 28px;
 }
 
-.error-banner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--color-danger-light);
-  color: var(--color-danger);
-  padding: 12px 16px;
-  border-radius: var(--radius-md);
-  font-size: 14px;
-  margin-bottom: 20px;
-
-  mat-icon { font-size: 18px; width: 18px; height: 18px; }
-}
-
 .form {
   display: flex;
   flex-direction: column;
