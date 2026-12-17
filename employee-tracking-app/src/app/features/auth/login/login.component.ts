@@ -5,11 +5,12 @@ import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../../core/auth/auth.service';
 import { AuthStore } from '../../../core/auth/auth.store';
+import { ErrorNoticeComponent } from '../../../shared/components/error-notice/error-notice.component';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, MatIconModule],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, MatIconModule, ErrorNoticeComponent],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss'
 })

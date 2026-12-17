@@ -25,17 +25,22 @@ using System.Threading.RateLimiting;
 var builder = WebApplication.CreateBuilder(args);
 
 // ── Database
+var connectionString = builder.Configuration
+    .GetConnectionString("Default")
+    ?? throw new InvalidOperationException(
+        "Database connection string 'Default' is missing.");
+
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(
-        builder.Configuration.GetConnectionString("Default"),
-        sql =>
-        {
-            sql.MigrationsAssembly("EmployeeTracking.Infrastructure");
-            sql.EnableRetryOnFailure(
-                maxRetryCount: 10,
-                maxRetryDelay: TimeSpan.FromSeconds(30),
-                errorNumbersToAdd: null);
-        }));
+    options.UseSqlServer(connectionString, sql =>
+    {
+        sql.MigrationsAssembly(
+            "EmployeeTracking.Infrastructure");
+
+        sql.EnableRetryOnFailure(
+            maxRetryCount: 10,
+            maxRetryDelay: TimeSpan.FromSeconds(30),
+            errorNumbersToAdd: null);
+    }));
 // ── Identity
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(opts =>
 {
@@ -285,20 +290,66 @@ app.UseMiddleware<AccountStatusMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 
-//Seed data on startup (optional)
-using (var scope = app.Services.CreateScope())
+// A dead database used to throw here and Azure answered with HTTP 500.30,
+// which looks the same as an app crash. Fail the check quickly, keep the API up,
+// and let requests report a database error instead.
+try
 {
-    var roleManager = scope.ServiceProvider
-        .GetRequiredService<RoleManager<IdentityRole>>();
-
-    foreach (var role in new[] { "Employee", "Manager", "Admin" })
+    if (!await DatabaseIsReachableAsync(app))
     {
-        if (!await roleManager.RoleExistsAsync(role))
-            await roleManager.CreateAsync(new IdentityRole(role));
+        app.Logger.LogError(
+            "Database unavailable at startup. The API will keep running and report a database error on requests.");
+    }
+    else
+    {
+        using (var scope = app.Services.CreateScope())
+        {
+            var roleManager = scope.ServiceProvider
+                .GetRequiredService<RoleManager<IdentityRole>>();
+
+            foreach (var role in new[] { "Employee", "Manager", "Admin" })
+            {
+                if (!await roleManager.RoleExistsAsync(role))
+                    await roleManager.CreateAsync(new IdentityRole(role));
+            }
+        }
+
+        if (app.Environment.IsDevelopment())
+            await SeedDevelopmentDataAsync(app);
     }
 }
-// Seed default department and attendance policy to be removed in production
-if (app.Environment.IsDevelopment()){
+catch (Exception ex)
+{
+    app.Logger.LogError(ex, "Startup database setup failed. The API will keep running.");
+}
+
+app.Run();
+
+static async Task<bool> DatabaseIsReachableAsync(WebApplication app)
+{
+    var connectionString = app.Configuration.GetConnectionString("Default");
+    if (string.IsNullOrWhiteSpace(connectionString))
+        return false;
+
+    var options = new DbContextOptionsBuilder<AppDbContext>()
+        .UseSqlServer(connectionString)
+        .Options;
+
+    try
+    {
+        await using var db = new AppDbContext(options);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        return await db.Database.CanConnectAsync(timeout.Token);
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "Database connectivity check failed.");
+        return false;
+    }
+}
+
+static async Task SeedDevelopmentDataAsync(WebApplication app)
+{
     using (var scope = app.Services.CreateScope())
     {
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -338,6 +389,4 @@ if (app.Environment.IsDevelopment()){
         }
 
     }
-
 }
-app.Run();

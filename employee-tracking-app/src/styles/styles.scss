@@ -197,6 +197,16 @@ a {
 
 .mat-mdc-snack-bar-container {
   border-radius: var(--radius-md) !important;
+
+  .mdc-snackbar__label {
+    white-space: normal;
+    line-height: 1.45;
+  }
+}
+
+.error-banner {
+  overflow-wrap: anywhere;
+  line-height: 1.45;
 }
 
 // ── Animations ───────────────────────────────────────────────────────────────
