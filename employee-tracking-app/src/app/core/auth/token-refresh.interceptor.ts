@@ -12,7 +12,7 @@ export const tokenRefreshInterceptor: HttpInterceptorFn = (req, next) => {
   const store       = inject(AuthStore);
 
   // Skip refresh endpoint itself
-  if (req.url.includes('/auth/refresh') || req.url.includes('/auth/login')) {
+  if (req.url.includes('/auth/refresh') || req.url.includes('/auth/login') || req.url.includes('/health')) {
     return next(req);
   }
 

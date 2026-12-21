@@ -238,6 +238,83 @@ a {
   flex-shrink: 0;
 }
 
+.server-status {
+  position: sticky;
+  top: 0;
+  z-index: 4000;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  background: #7f1d1d;
+  color: #fff;
+  box-shadow: var(--shadow-md);
+}
+
+.server-status.degraded {
+  background: #92400e;
+}
+
+.server-status mat-icon {
+  flex-shrink: 0;
+}
+
+.server-status-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.server-status-copy strong {
+  font-size: 14px;
+}
+
+.server-status-copy span {
+  font-size: 13px;
+  line-height: 1.4;
+  color: #fee2e2;
+}
+
+.server-status.degraded .server-status-copy span {
+  color: #fef3c7;
+}
+
+.server-status-retry {
+  flex-shrink: 0;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.server-status-retry:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+body.server-down .home .top {
+  top: 76px;
+}
+
+@media (max-width: 700px) {
+  .server-status {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .server-status-retry {
+    margin-left: 36px;
+  }
+}
+
 // ── Scrollbar Styling ─────────────────────────────────────────────────────────
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
