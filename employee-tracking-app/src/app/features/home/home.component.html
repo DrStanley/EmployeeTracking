@@ -1,4 +1,8 @@
 <div class="home">
+  <div class="orb orb-a" aria-hidden="true"></div>
+  <div class="orb orb-b" aria-hidden="true"></div>
+  <div class="orb orb-c" aria-hidden="true"></div>
+
   <header class="top">
     <a class="brand" routerLink="/">
       <img class="app-mark" src="assets/icon.png" alt="">
@@ -9,6 +13,8 @@
     </a>
     <nav class="top-nav">
       <a href="#features">Features</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="#who">Who it’s for</a>
       <a routerLink="/login">Sign in</a>
       <a routerLink="/register" class="btn btn-primary btn-sm">Create account</a>
     </nav>
@@ -20,45 +26,112 @@
       <h1>Hours, time off, and who is working. In one place.</h1>
       <p class="lead">
         Clock in on your entire screen, follow your shift, and request time off. The screen review runs after you clock
-        out.
+        out. Managers see who is working, approve timesheets and PTO, and keep payroll tied to the hours that were accepted.
       </p>
       <div class="hero-actions">
         <a routerLink="/login" class="btn btn-primary btn-lg">Sign in</a>
         <a routerLink="/register" class="btn btn-secondary btn-lg">Create account</a>
       </div>
+      <ul class="hero-points">
+        <li><mat-icon>check_circle</mat-icon> Entire-screen clock-in</li>
+        <li><mat-icon>check_circle</mat-icon> Breaks and weekly hours</li>
+        <li><mat-icon>check_circle</mat-icon> PTO, approvals, and payroll</li>
+      </ul>
     </div>
 
-    <div class="preview" aria-hidden="true">
-      <div class="preview-bar">
-        <span></span><span></span><span></span>
-        <em>Dashboard</em>
+    <div class="hero-visual">
+      <img
+        class="hero-photo"
+        src="assets/home/hero-workspace.jpg"
+        alt="Employee starting the workday at a laptop in a bright office"
+        width="960"
+        height="540">
+      <div class="preview" aria-hidden="true">
+        <div class="preview-bar">
+          <span></span><span></span><span></span>
+          <em>Dashboard</em>
+          <b class="live-dot"></b>
+        </div>
+        <div class="preview-stats">
+          <div>
+            <span>Today</span>
+            <strong>Clocked in</strong>
+          </div>
+          <div>
+            <span>This week</span>
+            <strong>32h</strong>
+          </div>
+          <div>
+            <span>PTO</span>
+            <strong>16h</strong>
+          </div>
+        </div>
+        <div class="preview-list">
+          <p>Who is working</p>
+          @for (person of previewPeople; track person.name; let i = $index) {
+          <div [class.active]="liveStatus() === i">
+            <span>{{ person.name }}</span>
+            <b [class]="person.tone">{{ person.status }}</b>
+          </div>
+          }
+          <div>
+            <span>Screen review</span>
+            <b class="on">After clock-out</b>
+          </div>
+        </div>
       </div>
-      <div class="preview-stats">
-        <div>
-          <span>Today</span>
-          <strong>Clocked in</strong>
-        </div>
-        <div>
-          <span>This week</span>
-          <strong>32h</strong>
-        </div>
-        <div>
-          <span>PTO</span>
-          <strong>16h</strong>
-        </div>
+      <div class="float-chip chip-a" aria-hidden="true">
+        <mat-icon>schedule</mat-icon>
+        <span>Clocked in · 9:02 AM</span>
       </div>
-      <div class="preview-list">
-        <p>Who is working</p>
-        <div><span>Alex Morgan</span><b class="on">Working</b></div>
-        <div><span>Priya Shah</span><b class="break">On break</b></div>
-        <div><span>Jordan Lee</span><b>Out</b></div>
-        <div><span>Screen review</span><b class="on">After clock-out</b></div>
+      <div class="float-chip chip-b" aria-hidden="true">
+        <mat-icon>event_available</mat-icon>
+        <span>PTO approved</span>
       </div>
     </div>
   </section>
 
-  <section id="features" class="features">
-    <h2>What you can do</h2>
+  <section class="highlights reveal">
+    @for (item of highlights; track item.label) {
+    <article>
+      <strong>{{ item.value }}</strong>
+      <span>{{ item.label }}</span>
+    </article>
+    }
+  </section>
+
+  <section id="how-it-works" class="how reveal">
+    <div class="section-head">
+      <p class="eyebrow">How it works</p>
+      <h2>From clock-in to payroll, the day stays in one flow.</h2>
+      <p>
+        EmpTrack follows the same path your team already uses: start the shift, record the hours, review what happened,
+        then approve time off and pay.
+      </p>
+    </div>
+    <div class="step-grid">
+      @for (step of steps; track step.number) {
+      <article>
+        <img [src]="step.image" [alt]="step.imageAlt" width="640" height="420" loading="lazy">
+        <div class="step-copy">
+          <span>{{ step.number }}</span>
+          <h3>{{ step.title }}</h3>
+          <p>{{ step.text }}</p>
+        </div>
+      </article>
+      }
+    </div>
+  </section>
+
+  <section id="features" class="features reveal">
+    <div class="section-head">
+      <p class="eyebrow">What you can do</p>
+      <h2>The tools for the workday, the review, and the week ahead.</h2>
+      <p>
+        Employees clock time and request days off. Managers and admins watch who is working, read screen reviews, and keep
+        approvals on record.
+      </p>
+    </div>
     <div class="feature-grid">
       @for (feature of features; track feature.title) {
       <article>
@@ -70,30 +143,77 @@
     </div>
   </section>
 
-  <section class="roles">
-    <h2>Who it’s for</h2>
-    <div class="role-grid">
-      @for (role of roles; track role.title) {
-      <article>
-        <div class="role-head">
-          <span class="feature-icon"><mat-icon>{{ role.icon }}</mat-icon></span>
-          <h3>{{ role.title }}</h3>
-        </div>
+  <section class="stories">
+    @for (story of stories; track story.title) {
+    <article class="story reveal" [class.reverse]="story.reverse">
+      <div class="story-media">
+        <img [src]="story.image" [alt]="story.imageAlt" width="800" height="600" loading="lazy">
+      </div>
+      <div class="story-copy">
+        <p class="eyebrow">{{ story.eyebrow }}</p>
+        <h2>{{ story.title }}</h2>
+        <p>{{ story.text }}</p>
         <ul>
-          @for (item of role.items; track item) {
+          @for (point of story.points; track point) {
           <li>
             <mat-icon>check</mat-icon>
-            <span>{{ item }}</span>
+            <span>{{ point }}</span>
           </li>
           }
         </ul>
+      </div>
+    </article>
+    }
+  </section>
+
+  <section id="who" class="roles reveal">
+    <div class="section-head">
+      <p class="eyebrow">Who it’s for</p>
+      <h2>One workspace for the people who clock time and the people who review it.</h2>
+      <p>Employees keep the day moving. Managers and admins see the result, approve the hours, and run payroll.</p>
+    </div>
+    <div class="role-grid">
+      @for (role of roles; track role.title) {
+      <article>
+        <img [src]="role.image" [alt]="role.imageAlt" width="720" height="420" loading="lazy">
+        <div class="role-body">
+          <div class="role-head">
+            <span class="feature-icon"><mat-icon>{{ role.icon }}</mat-icon></span>
+            <h3>{{ role.title }}</h3>
+          </div>
+          <p class="role-text">{{ role.text }}</p>
+          <ul>
+            @for (item of role.items; track item) {
+            <li>
+              <mat-icon>check</mat-icon>
+              <span>{{ item }}</span>
+            </li>
+            }
+          </ul>
+        </div>
       </article>
       }
     </div>
   </section>
 
+  <section class="cta reveal">
+    <img src="assets/home/team-collab.jpg" alt="Team reviewing work together around a table" width="1200" height="675" loading="lazy">
+    <div class="cta-copy">
+      <p class="eyebrow">Ready when the next shift starts</p>
+      <h2>Sign in to clock hours, or create an account to get started.</h2>
+      <p>EmpTrack keeps the workday, the review, and time off in the same place for employees, managers, and admins.</p>
+      <div class="hero-actions">
+        <a routerLink="/login" class="btn btn-primary btn-lg">Sign in</a>
+        <a routerLink="/register" class="btn btn-secondary btn-lg">Create account</a>
+      </div>
+    </div>
+  </section>
+
   <footer class="foot">
-    <span>EmpTrack</span>
-    <a routerLink="/login">Sign in</a>
+    <span>EmpTrack · Hours, time off, and who is working</span>
+    <div class="foot-links">
+      <a href="#features">Features</a>
+      <a routerLink="/login">Sign in</a>
+    </div>
   </footer>
 </div>

@@ -18,6 +18,9 @@
           }
         </span>
       </div>
+      @if (expectedClockOut() && status() !== 'clocked-out') {
+      <p class="text-muted text-sm capture-note">Expected clock-out {{ expectedClockOut() | date:'h:mm a' }}. A day is limited to 9 hours.</p>
+      }
 
       @if (captureEnabled() && status() === 'clocked-out') {
       <p class="text-muted text-sm capture-note">Clock in shares your entire screen. A window or browser tab is rejected.</p>
@@ -129,8 +132,8 @@
         <div class="timeline-line"></div>
         <div class="timeline-node">
           <div class="node-dot"></div>
-          <span class="node-label">Clock Out</span>
-          <span class="node-time">—</span>
+          <span class="node-label">Expected out</span>
+          <span class="node-time">{{ expectedClockOut() ? (expectedClockOut() | date:'HH:mm') : '—' }}</span>
         </div>
       </div>
     </div>

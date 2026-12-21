@@ -22,7 +22,7 @@ namespace EmployeeTracking.Application.Time
                 (clockOuts.Count == 0 || clockIns[0].Timestamp > clockOuts[0].Timestamp);
 
             if (!hasOpenPunch)
-                return new ClockStatusDto("clocked-out", null, null);
+                return new ClockStatusDto("clocked-out", null, null, null);
 
             var openClockIn = clockIns[0];
             var breakStarts = list
@@ -39,7 +39,8 @@ namespace EmployeeTracking.Application.Time
             return new ClockStatusDto(
                 onBreak ? "on-break" : "clocked-in",
                 openClockIn.Timestamp,
-                onBreak ? breakStarts[0].Timestamp : null);
+                onBreak ? breakStarts[0].Timestamp : null,
+                openClockIn.ExpectedClockOutAt);
         }
     }
 }

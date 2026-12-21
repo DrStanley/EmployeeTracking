@@ -1,4 +1,4 @@
-﻿using EmployeeTracking.Domain.Entities;
+using EmployeeTracking.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -22,6 +22,8 @@ namespace EmployeeTracking.Infrastructure.Persistence.Configurations
 
             builder.Property(t => t.Notes)
                 .HasMaxLength(500);
+
+            builder.Property(t => t.ExpectedClockOutAt);
 
             // Tell EF this is an owned type — no separate table, columns inline
             builder.OwnsOne(t => t.Location, loc =>

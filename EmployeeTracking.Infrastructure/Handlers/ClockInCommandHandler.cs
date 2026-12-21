@@ -1,9 +1,11 @@
-﻿using EmployeeTracking.Application.Commands.ClockIn;
+using EmployeeTracking.Application.Commands.ClockIn;
 using EmployeeTracking.Application.DTOs;
 using EmployeeTracking.Application.Interfaces;
+using EmployeeTracking.Application.Time;
 using EmployeeTracking.Domain.Common;
 using EmployeeTracking.Domain.Entities;
 using EmployeeTracking.Domain.ValueObjects;
+using EmployeeTracking.Infrastructure.Services;
 using MediatR;
 
 namespace EmployeeTracking.Infrastructure.Handlers
@@ -13,11 +15,13 @@ namespace EmployeeTracking.Infrastructure.Handlers
     {
         private readonly IUnitOfWork _uow;
         private readonly ITimeEntryFactory _factory;
+        private readonly IAutoClockOutService _autoClockOut;
 
-        public ClockInCommandHandler(IUnitOfWork uow, ITimeEntryFactory factory)
+        public ClockInCommandHandler(IUnitOfWork uow, ITimeEntryFactory factory, IAutoClockOutService autoClockOut)
         {
             _uow = uow;
             _factory = factory;
+            _autoClockOut = autoClockOut;
         }
 
         public async Task<ClockInResponse> Handle(
@@ -29,6 +33,8 @@ namespace EmployeeTracking.Infrastructure.Handlers
 
             if (!employee.IsActive)
                 throw new DomainException("Inactive employees cannot clock in.");
+
+            await _autoClockOut.CloseIfDueAsync(request.EmployeeId, ct);
 
             // 2. Prevent double punch
             var hasOpenPunch = await _uow.TimeEntries
@@ -50,11 +56,20 @@ namespace EmployeeTracking.Infrastructure.Handlers
             }
 
             // 4. Create the time entry
+            var now = DateTimeOffset.UtcNow;
+            var dayStart = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
+            var today = await _uow.TimeEntries.GetByEmployeeAndDateRangeAsync(
+                request.EmployeeId, dayStart, dayStart.AddDays(1), ct);
+            var completed = DailyClockLimit.CompletedHours(today, now);
+            if (completed >= DailyClockLimit.MaxHours)
+                throw new DomainException("You have already worked 9 hours today.");
+
             var entry = _factory.CreateClockIn(
                 request.EmployeeId,
                 request.Source,
-                DateTimeOffset.UtcNow,
+                now,
                 location);
+            entry.SetExpectedClockOut(DailyClockLimit.ExpectedOut(now, completed));
 
             await _uow.TimeEntries.AddAsync(entry, ct);
             await _uow.SaveChangesAsync(ct);
@@ -63,7 +78,8 @@ namespace EmployeeTracking.Infrastructure.Handlers
                 EntryId: entry.Id,
                 EmployeeId: entry.EmployeeId,
                 Timestamp: entry.Timestamp,
-                Message: $"Clocked in successfully at {entry.Timestamp:HH:mm} UTC.");
+                Message: $"Clocked in successfully at {entry.Timestamp:HH:mm} UTC. Expected clock-out is {entry.ExpectedClockOutAt:HH:mm} UTC.",
+                ExpectedClockOutAt: entry.ExpectedClockOutAt);
         }
     }
 }

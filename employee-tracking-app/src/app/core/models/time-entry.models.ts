@@ -36,6 +36,14 @@ export interface ClockInResponse {
   employeeId: string;
   timestamp: string;
   message: string;
+  expectedClockOutAt?: string | null;
+}
+
+export interface ClockStatusResponse {
+  status: string;
+  clockedInAt?: string;
+  breakStartedAt?: string;
+  expectedClockOutAt?: string | null;
 }
 
 export interface ClockOutResponse {
