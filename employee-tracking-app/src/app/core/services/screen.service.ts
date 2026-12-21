@@ -6,6 +6,7 @@ import { environment } from '../../../environments/environment';
 export interface ScreenCaptureConfig {
   enabled: boolean;
   intervalMinutes: number;
+  productiveApps?: string;
 }
 
 export interface ScreenReview {
@@ -37,6 +38,14 @@ export class ScreenService {
     body.append('image', image, 'screen.jpg');
     body.append('capturedAt', capturedAt);
     return this.http.post<{ id: string; storageKey: string }>(`${this.url}/frames`, body, {
+      headers: { 'X-Skip-Loading': '1' }
+    });
+  }
+
+  uploadBatch(archive: Blob): Observable<{ frameCount: number }> {
+    const body = new FormData();
+    body.append('archive', archive, 'screens.zip');
+    return this.http.post<{ frameCount: number }>(`${this.url}/frames/batch`, body, {
       headers: { 'X-Skip-Loading': '1' }
     });
   }

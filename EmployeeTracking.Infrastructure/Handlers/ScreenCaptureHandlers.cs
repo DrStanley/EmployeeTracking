@@ -15,7 +15,7 @@ namespace EmployeeTracking.Infrastructure.Handlers
         public async Task<ScreenCaptureConfigDto> Handle(GetScreenCaptureConfigQuery request, CancellationToken ct)
         {
             var config = await EnsureConfig(ct);
-            return new ScreenCaptureConfigDto(config.Enabled, config.IntervalMinutes);
+            return new ScreenCaptureConfigDto(config.Enabled, config.IntervalMinutes, config.ProductiveApps);
         }
 
         private async Task<ScreenCaptureConfig> EnsureConfig(CancellationToken ct)
@@ -40,16 +40,16 @@ namespace EmployeeTracking.Infrastructure.Handlers
             if (config == null)
             {
                 config = ScreenCaptureConfig.CreateDefault();
-                config.Update(request.Enabled, request.IntervalMinutes);
+                config.Update(request.Enabled, request.IntervalMinutes, request.ProductiveApps);
                 await _uow.ScreenCapture.AddConfigAsync(config, ct);
             }
             else
             {
-                config.Update(request.Enabled, request.IntervalMinutes);
+                config.Update(request.Enabled, request.IntervalMinutes, request.ProductiveApps);
             }
 
             await _uow.SaveChangesAsync(ct);
-            return new ScreenCaptureConfigDto(config.Enabled, config.IntervalMinutes);
+            return new ScreenCaptureConfigDto(config.Enabled, config.IntervalMinutes, config.ProductiveApps);
         }
     }
 
@@ -102,6 +102,95 @@ namespace EmployeeTracking.Infrastructure.Handlers
         }
     }
 
+    public class UploadScreenBatchHandler : IRequestHandler<UploadScreenBatchCommand, UploadScreenBatchResult>
+    {
+        private readonly IUnitOfWork _uow;
+        private readonly IScreenImageStorage _storage;
+
+        public UploadScreenBatchHandler(IUnitOfWork uow, IScreenImageStorage storage)
+        {
+            _uow = uow;
+            _storage = storage;
+        }
+
+        public async Task<UploadScreenBatchResult> Handle(UploadScreenBatchCommand request, CancellationToken ct)
+        {
+            using var zip = new System.IO.Compression.ZipArchive(request.Archive, System.IO.Compression.ZipArchiveMode.Read, leaveOpen: true);
+            var manifest = ReadManifest(zip);
+            var count = 0;
+
+            foreach (var entry in zip.Entries.Where(item =>
+                item.Name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
+                || item.Name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)))
+            {
+                var capturedAt = manifest.TryGetValue(entry.Name, out var stamped)
+                    ? stamped
+                    : DateTimeOffset.UtcNow;
+                await using var stream = entry.Open();
+                await using var copy = new MemoryStream();
+                await stream.CopyToAsync(copy, ct);
+                copy.Position = 0;
+                var key = await _storage.SaveAsync(request.EmployeeId, copy, "image/jpeg", ct);
+                await _uow.ScreenCapture.AddFrameAsync(
+                    ScreenCaptureFrame.Record(request.EmployeeId, capturedAt, key), ct);
+                count++;
+            }
+
+            if (count == 0)
+                throw new DomainException("The archive did not contain any screen images.");
+
+            await _uow.SaveChangesAsync(ct);
+            return new UploadScreenBatchResult(count);
+        }
+
+        private static Dictionary<string, DateTimeOffset> ReadManifest(System.IO.Compression.ZipArchive zip)
+        {
+            var map = new Dictionary<string, DateTimeOffset>(StringComparer.OrdinalIgnoreCase);
+            var entry = zip.GetEntry("manifest.json");
+            if (entry == null) return map;
+            using var reader = new StreamReader(entry.Open());
+            var json = reader.ReadToEnd();
+            var items = System.Text.Json.JsonSerializer.Deserialize<List<ManifestItem>>(json,
+                new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            if (items == null) return map;
+            foreach (var item in items)
+            {
+                if (!string.IsNullOrWhiteSpace(item.File) && item.CapturedAt != default)
+                    map[Path.GetFileName(item.File)] = item.CapturedAt;
+            }
+            return map;
+        }
+
+        private sealed class ManifestItem
+        {
+            public string File { get; set; } = string.Empty;
+            public DateTimeOffset CapturedAt { get; set; }
+        }
+    }
+
+    public class HeartbeatHandler : IRequestHandler<HeartbeatCommand>
+    {
+        private readonly IUnitOfWork _uow;
+        public HeartbeatHandler(IUnitOfWork uow) => _uow = uow;
+
+        public async Task Handle(HeartbeatCommand request, CancellationToken ct)
+        {
+            var presence = await _uow.AgentPresence.GetAsync(request.EmployeeId, request.DeviceId, ct);
+            if (presence == null)
+            {
+                presence = AgentPresence.Register(
+                    request.EmployeeId,
+                    request.DeviceId,
+                    request.Hostname ?? string.Empty,
+                    request.Platform ?? string.Empty);
+                await _uow.AgentPresence.AddAsync(presence, ct);
+            }
+
+            presence.Touch(request.Hostname ?? string.Empty, request.Platform ?? string.Empty, request.CurrentApp, request.Idle);
+            await _uow.SaveChangesAsync(ct);
+        }
+    }
+
     public class GetScreenReviewsHandler : IRequestHandler<GetScreenReviewsQuery, IReadOnlyList<ScreenReviewDto>>
     {
         private readonly IUnitOfWork _uow;
@@ -111,6 +200,11 @@ namespace EmployeeTracking.Infrastructure.Handlers
         {
             var reviews = await _uow.ScreenCapture.GetRecentReviewsAsync(50, ct);
             var jobs = await _uow.ScreenCapture.GetVisibleJobsAsync(50, ct);
+            if (!request.IsAdmin && !request.IsManager)
+            {
+                reviews = reviews.Where(item => item.EmployeeId == request.RequesterId).ToList();
+                jobs = jobs.Where(item => item.EmployeeId == request.RequesterId).ToList();
+            }
             var ready = reviews.Select(review => new ScreenReviewDto(
                 review.Id,
                 review.EmployeeId,

@@ -1,0 +1,6 @@
+{
+  "idleSeconds": 180,
+  "appSampleSeconds": 5,
+  "appFlushSeconds": 60,
+  "statusPollSeconds": 30
+}

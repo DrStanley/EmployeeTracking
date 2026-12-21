@@ -10,6 +10,7 @@ namespace EmployeeTracking.Infrastructure.Persistence.Configurations
         {
             builder.HasKey(c => c.Id);
             builder.Property(c => c.IntervalMinutes).IsRequired();
+            builder.Property(c => c.ProductiveApps).HasMaxLength(2000).IsRequired();
         }
     }
 }

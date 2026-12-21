@@ -17,7 +17,12 @@ namespace EmployeeTracking.Application.DTOs
         string FullName,
         string JobTitle,
         string Status,
-        DateTimeOffset? Since);
+        DateTimeOffset? Since,
+        bool Idle,
+        string? CurrentApp,
+        string? DeviceId,
+        string? Hostname,
+        DateTimeOffset? LastSeenAt);
 
     public record EmployeeProfileDto(
         Guid Id,

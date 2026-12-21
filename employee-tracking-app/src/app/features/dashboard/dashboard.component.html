@@ -110,9 +110,13 @@
               <div class="presence-row">
                 <div>
                   <span class="person-name">{{ person.fullName }}</span>
-                  <span class="text-muted text-xs">{{ person.jobTitle }}</span>
+                  <span class="text-muted text-xs">
+                    {{ person.jobTitle }}
+                    @if (person.currentApp) { · {{ person.currentApp }} }
+                    @if (person.hostname) { · {{ person.hostname }} }
+                  </span>
                 </div>
-                <span class="badge" [class.badge-green]="person.status === 'clocked-in'" [class.badge-yellow]="person.status === 'on-break'" [class.badge-gray]="person.status === 'clocked-out'">
+                <span class="badge" [class.badge-green]="person.status === 'clocked-in'" [class.badge-yellow]="person.status === 'on-break' || person.status === 'idle'" [class.badge-gray]="person.status === 'clocked-out'">
                   {{ presenceLabel(person.status) }}
                 </span>
               </div>

@@ -56,9 +56,9 @@ export const AuthStore = signalStore(
         const name = displayName(fullName) ?? displayName(user.fullName);
         if (name) {
           user.fullName = name;
-          sessionStorage.setItem('displayName', name);
+          localStorage.setItem('displayName', name);
         }
-        sessionStorage.setItem('accessToken', accessToken);
+        localStorage.setItem('accessToken', accessToken);
         localStorage.setItem('refreshToken', refreshToken);
         patchState(store, { user, accessToken, refreshToken, error: null });
       } catch {
@@ -76,7 +76,7 @@ export const AuthStore = signalStore(
 
     setAccountStatus(accountStatus: string): void {
       const status = accountStatus === 'Suspended' || accountStatus === 'Deleted' ? accountStatus : 'Active';
-      sessionStorage.setItem('accountStatus', status);
+      localStorage.setItem('accountStatus', status);
       patchState(store, { accountStatus: status });
     },
 
@@ -84,51 +84,57 @@ export const AuthStore = signalStore(
       try {
         const decoded = decodeToken(accessToken);
         const user = mapDecodedToUser(decoded);
-        const name = displayName(sessionStorage.getItem('displayName')) ?? displayName(user.fullName);
+        const name = displayName(localStorage.getItem('displayName')) ?? displayName(user.fullName);
         if (name) user.fullName = name;
-        sessionStorage.setItem('accessToken', accessToken);
+        localStorage.setItem('accessToken', accessToken);
         patchState(store, { accessToken, user });
       } catch { /* ignore */ }
     },
 
     clearAuth(): void {
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('displayName');
+      localStorage.removeItem('accountStatus');
+      localStorage.removeItem('refreshToken');
       sessionStorage.removeItem('accessToken');
       sessionStorage.removeItem('displayName');
       sessionStorage.removeItem('accountStatus');
-      localStorage.removeItem('refreshToken');
       patchState(store, { ...AUTH_STATE });
     },
 
     setDisplayName(fullName: string): void {
       const name = displayName(fullName);
       if (!name) return;
-      sessionStorage.setItem('displayName', name);
+      localStorage.setItem('displayName', name);
       const user = store.user();
       if (user) patchState(store, { user: { ...user, fullName: name } });
     },
 
     restoreSession(): void {
-      const accessToken  = sessionStorage.getItem('accessToken');
+      const accessToken  = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
       const refreshToken = localStorage.getItem('refreshToken');
-      if (accessToken && refreshToken) {
-        try {
-          const decoded = decodeToken(accessToken);
-          if (decoded.exp * 1000 > Date.now()) {
-            const user = mapDecodedToUser(decoded);
-            const name = displayName(sessionStorage.getItem('displayName')) ?? displayName(user.fullName);
-            if (name) user.fullName = name;
-            const saved = sessionStorage.getItem('accountStatus');
-            const accountStatus = saved === 'Suspended' || saved === 'Deleted' ? saved : 'Active';
-            patchState(store, { user, accessToken, refreshToken, accountStatus });
-          } else {
-            const saved = sessionStorage.getItem('accountStatus');
-            const accountStatus = saved === 'Suspended' || saved === 'Deleted' ? saved : 'Active';
-            patchState(store, { accessToken, refreshToken, accountStatus });
-          }
-        } catch {
-          sessionStorage.removeItem('accessToken');
-          localStorage.removeItem('refreshToken');
-        }
+      if (!refreshToken) return;
+
+      const saved = localStorage.getItem('accountStatus') || sessionStorage.getItem('accountStatus');
+      const accountStatus = saved === 'Suspended' || saved === 'Deleted' ? saved : 'Active';
+
+      if (!accessToken) {
+        patchState(store, { refreshToken, accountStatus });
+        return;
+      }
+
+      try {
+        const decoded = decodeToken(accessToken);
+        const user = mapDecodedToUser(decoded);
+        const name = displayName(localStorage.getItem('displayName') || sessionStorage.getItem('displayName'))
+          ?? displayName(user.fullName);
+        if (name) user.fullName = name;
+        localStorage.setItem('accessToken', accessToken);
+        localStorage.setItem('refreshToken', refreshToken);
+        patchState(store, { user, accessToken, refreshToken, accountStatus });
+      } catch {
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
       }
     }
   }))

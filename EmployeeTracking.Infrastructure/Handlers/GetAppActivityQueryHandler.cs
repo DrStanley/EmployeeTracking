@@ -33,6 +33,10 @@ namespace EmployeeTracking.Infrastructure.Handlers
                 targetId, request.From, request.To, ct);
 
             var (totalHours, apps) = AppActivityCalculator.Summarize(sessions);
+            var config = await _uow.ScreenCapture.GetConfigAsync(ct) ?? ScreenCaptureConfig.CreateDefault();
+            apps = apps.Select(app => app with { Productive = config.IsProductive(app.AppName) }).ToList();
+            var productiveHours = apps.Where(app => app.Productive).Sum(app => app.Hours);
+            var otherHours = Math.Max(0, totalHours - productiveHours);
 
             var sessionDtos = sessions
                 .OrderByDescending(s => s.StartedAt)
@@ -55,7 +59,9 @@ namespace EmployeeTracking.Infrastructure.Handlers
                 AppCount: apps.Count,
                 SessionCount: sessions.Count,
                 Apps: apps,
-                Sessions: sessionDtos);
+                Sessions: sessionDtos,
+                ProductiveHours: productiveHours,
+                OtherHours: otherHours);
         }
 
         private async Task EnsureCanViewAsync(

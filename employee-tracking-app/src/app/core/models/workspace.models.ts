@@ -17,8 +17,13 @@ export interface Presence {
   employeeId: string;
   fullName: string;
   jobTitle: string;
-  status: 'clocked-in' | 'on-break' | 'clocked-out' | string;
+  status: 'clocked-in' | 'on-break' | 'clocked-out' | 'idle' | string;
   since?: string | null;
+  idle?: boolean;
+  currentApp?: string | null;
+  deviceId?: string | null;
+  hostname?: string | null;
+  lastSeenAt?: string | null;
 }
 
 export interface EmployeeProfile {

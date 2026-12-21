@@ -1,4 +1,5 @@
 using EmployeeTracking.Application.ScreenCapture;
+using Imagekit;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -12,7 +13,18 @@ namespace EmployeeTracking.Infrastructure.ScreenCapture
             var storage = config["ScreenCapture:Storage"];
             var ai = config["ScreenCapture:Ai"];
 
-            if (string.Equals(storage, "Azure", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(storage, "ImageKit", StringComparison.OrdinalIgnoreCase))
+            {
+                var privateKey = config["ScreenCapture:ImageKit:PrivateKey"];
+                if (!string.IsNullOrWhiteSpace(privateKey))
+                {
+                    services.AddSingleton(_ => new ImageKitClient { PrivateKey = privateKey });
+                    services.AddHttpClient<IScreenImageStorage, ImageKitScreenImageStorage>();
+                }
+                else
+                    services.AddSingleton<IScreenImageStorage, LocalDiskScreenImageStorage>();
+            }
+            else if (string.Equals(storage, "Azure", StringComparison.OrdinalIgnoreCase))
                 services.AddSingleton<IScreenImageStorage, AzureBlobScreenImageStorage>();
             else if (string.Equals(storage, "Aws", StringComparison.OrdinalIgnoreCase))
                 services.AddSingleton<IScreenImageStorage, AwsS3ScreenImageStorage>();

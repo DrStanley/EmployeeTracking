@@ -36,7 +36,7 @@ export class AppComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.authService.restoreSession();
+    void this.authService.restoreSession();
     this.health.start();
   }
 }

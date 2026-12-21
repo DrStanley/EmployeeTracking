@@ -26,6 +26,7 @@ export class PoliciesComponent implements OnInit {
   showForm = signal(false);
   captureEnabled = signal(true);
   captureInterval = signal(5);
+  productiveApps = signal('EmpTrack Desktop,EmpTrack,Excel,Word,Outlook,Visual Studio,Code,chrome');
   captureMsg = signal<string | null>(null);
   editingId = signal<string | null>(null);
 
@@ -47,6 +48,7 @@ export class PoliciesComponent implements OnInit {
       next: config => {
         this.captureEnabled.set(config.enabled);
         this.captureInterval.set(config.intervalMinutes);
+        if (config.productiveApps) this.productiveApps.set(config.productiveApps);
       }
     });
   }
@@ -54,10 +56,15 @@ export class PoliciesComponent implements OnInit {
   saveCapture(): void {
     const intervalMinutes = Math.min(60, Math.max(1, Number(this.captureInterval()) || 1));
     this.captureInterval.set(intervalMinutes);
-    this.screenApi.updateConfig({ enabled: this.captureEnabled(), intervalMinutes }).subscribe({
+    this.screenApi.updateConfig({
+      enabled: this.captureEnabled(),
+      intervalMinutes,
+      productiveApps: this.productiveApps()
+    }).subscribe({
       next: config => {
         this.captureEnabled.set(config.enabled);
         this.captureInterval.set(config.intervalMinutes);
+        if (config.productiveApps) this.productiveApps.set(config.productiveApps);
         this.captureMsg.set('Screen capture settings saved.');
       },
       error: err => this.captureMsg.set(apiErrorMessage(err, 'Could not save screen capture settings.'))

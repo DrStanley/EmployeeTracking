@@ -51,7 +51,7 @@
   <div class="card capture-card">
     <h3>Screen capture</h3>
     <p class="text-secondary text-sm">Employees must share their entire screen to clock in. Snapshots are sent to the
-      server. Storage and the review model stay simulated until live mode is turned on.</p>
+      server as one compressed archive when they clock out. Snapshots are stored in ImageKit when it is configured.</p>
     <label class="checkbox">
       <input type="checkbox" [checked]="captureEnabled()" (change)="captureEnabled.set($any($event.target).checked)">
       Require screen capture
@@ -62,6 +62,11 @@
         (input)="captureInterval.set(+$any($event.target).value)">
       minutes
     </label>
+    <label class="field">
+      Productive apps
+      <input class="input" [value]="productiveApps()" (input)="productiveApps.set($any($event.target).value)">
+    </label>
+    <p class="text-muted text-sm">Comma-separated app names. Idle time is counted separately.</p>
     <button type="button" class="btn btn-primary btn-sm" (click)="saveCapture()">Save capture settings</button>
     @if (captureMsg()) { <p class="text-sm">{{ captureMsg() }}</p> }
   </div>

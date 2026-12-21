@@ -77,24 +77,36 @@ namespace EmployeeTracking.Infrastructure.Handlers
             var entries = await _uow.TimeEntries.GetSinceAsync(DateTimeOffset.UtcNow.AddDays(-3), ct);
             var byEmployee = entries.GroupBy(entry => entry.EmployeeId)
                 .ToDictionary(group => group.Key, group => group.ToList());
+            var agents = await _uow.AgentPresence.GetRecentAsync(DateTimeOffset.UtcNow.AddMinutes(-3), ct);
+            var latestAgent = agents
+                .GroupBy(item => item.EmployeeId)
+                .ToDictionary(group => group.Key, group => group.OrderByDescending(item => item.LastSeenAt).First());
 
             return employees
                 .Select(employee =>
                 {
                     byEmployee.TryGetValue(employee.Id, out var mine);
                     var state = ClockStateReader.Read(mine ?? new List<TimeEntry>());
+                    latestAgent.TryGetValue(employee.Id, out var agent);
+                    var idle = agent?.Idle == true && state.Status == "clocked-in";
                     return new PresenceDto(
                         employee.Id,
                         employee.FullName,
                         employee.JobTitle,
-                        state.Status,
-                        state.Status == "on-break" ? state.BreakStartedAt : state.ClockedInAt);
+                        idle ? "idle" : state.Status,
+                        state.Status == "on-break" ? state.BreakStartedAt : state.ClockedInAt,
+                        idle,
+                        agent?.CurrentApp,
+                        agent?.DeviceId,
+                        agent?.Hostname,
+                        agent?.LastSeenAt);
                 })
                 .OrderBy(person => person.Status switch
                 {
                     "clocked-in" => 0,
-                    "on-break" => 1,
-                    _ => 2
+                    "idle" => 1,
+                    "on-break" => 2,
+                    _ => 3
                 })
                 .ThenBy(person => person.FullName, StringComparer.OrdinalIgnoreCase)
                 .ToList();

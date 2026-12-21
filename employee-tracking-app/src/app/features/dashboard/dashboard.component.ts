@@ -117,6 +117,7 @@ export class DashboardComponent implements OnInit {
   presenceLabel(status: string): string {
     switch (status) {
       case 'clocked-in': return 'Working';
+      case 'idle': return 'Idle';
       case 'on-break': return 'On break';
       default: return 'Out';
     }

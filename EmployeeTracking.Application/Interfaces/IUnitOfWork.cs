@@ -20,6 +20,7 @@ namespace EmployeeTracking.Application.Interfaces
         IAppUsageRepository AppUsage { get; }
         IAuditLogRepository AuditLogs { get; }
         IScreenCaptureRepository ScreenCapture { get; }
+        IAgentPresenceRepository AgentPresence { get; }
 
         Task<int> SaveChangesAsync(CancellationToken ct = default);
     }
