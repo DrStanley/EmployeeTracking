@@ -13,6 +13,10 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
+      if (req.url.includes('/health')) {
+        return throwError(() => error);
+      }
+
       const message = apiErrorMessage(error, '');
       if (error.status === 403 && message.toLowerCase().includes('suspended')) {
         store.setAccountStatus('Suspended');
