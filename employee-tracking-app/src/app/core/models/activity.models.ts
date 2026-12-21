@@ -4,6 +4,7 @@ export interface AppUsageItem {
   sessionCount: number;
   lastUsedAt: string;
   percent: number;
+  productive?: boolean;
 }
 
 export interface AppUsageSessionItem {
@@ -25,6 +26,8 @@ export interface AppActivityReport {
   sessionCount: number;
   apps: AppUsageItem[];
   sessions: AppUsageSessionItem[];
+  productiveHours?: number;
+  otherHours?: number;
 }
 
 export interface UserActivitySummary {

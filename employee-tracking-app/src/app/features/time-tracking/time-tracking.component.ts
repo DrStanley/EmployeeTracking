@@ -1,7 +1,7 @@
 import { Component, inject, signal, OnInit, OnDestroy, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
-import { interval, Subscription } from 'rxjs';
+import { firstValueFrom, interval, Subscription } from 'rxjs';
 import { TimeEntryService } from '../../core/services/time-entry.service';
 import { apiErrorMessage } from '../../core/http/api-error';
 import { ClockStatus, TimeEntrySource } from '../../core/models/time-entry.models';
@@ -236,6 +236,16 @@ export class TimeTrackingComponent implements OnInit, OnDestroy {
     const reviewing = this.screenSession.isPending();
     const started = this.clockedInAt()?.toISOString() ?? new Date().toISOString();
     if (reviewing) this.screenSession.stopSharing();
+    const archive = await this.screenSession.buildArchive();
+    if (archive) {
+      try {
+        await firstValueFrom(this.screenApi.uploadBatch(archive));
+      } catch (err) {
+        this.errorMsg.set(apiErrorMessage(err, 'Clock-out was not saved. The screen archive could not be uploaded.'));
+        this.loading.set(false);
+        return;
+      }
+    }
     const loc = await this.getLocation();
 
     this.timeEntryService.clockOut({ source: this.source(), latitude: loc.lat, longitude: loc.lng })

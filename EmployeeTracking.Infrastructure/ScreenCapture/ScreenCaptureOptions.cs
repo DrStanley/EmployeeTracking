@@ -11,6 +11,7 @@ namespace EmployeeTracking.Infrastructure.ScreenCapture
         public string Prompt { get; set; } = DefaultPrompt;
         public AzureStorageOptions Azure { get; set; } = new();
         public AwsStorageOptions Aws { get; set; } = new();
+        public ImageKitStorageOptions ImageKit { get; set; } = new();
         public AiProviderOptions Grok { get; set; } = new()
         {
             Model = "grok-2-vision-1212",
@@ -32,6 +33,13 @@ namespace EmployeeTracking.Infrastructure.ScreenCapture
     {
         public string ConnectionString { get; set; } = string.Empty;
         public string Container { get; set; } = "screen-captures";
+    }
+
+    public class ImageKitStorageOptions
+    {
+        public string PublicKey { get; set; } = string.Empty;
+        public string PrivateKey { get; set; } = string.Empty;
+        public string UrlEndpoint { get; set; } = string.Empty;
     }
 
     public class AwsStorageOptions

@@ -88,6 +88,14 @@
           <span class="stat-label">Apps</span>
           <strong>{{ formatHours(report()!.totalHours) }}</strong>
         </div>
+        <div>
+          <span class="stat-label">Productive</span>
+          <strong>{{ formatHours(report()!.productiveHours ?? 0) }}</strong>
+        </div>
+        <div>
+          <span class="stat-label">Other</span>
+          <strong>{{ formatHours(report()!.otherHours ?? 0) }}</strong>
+        </div>
       </div>
     </div>
 
@@ -134,7 +142,7 @@
             @for (app of report()!.apps; track app.appName) {
               <div class="app-row">
                 <div class="app-meta">
-                  <span class="app-name">{{ app.appName }}</span>
+                  <span class="app-name">{{ app.appName }}{{ app.productive ? ' · productive' : '' }}</span>
                   <span class="text-muted text-xs">{{ app.sessionCount }} session{{ app.sessionCount === 1 ? '' : 's' }}</span>
                 </div>
                 <div class="app-bar-track" aria-hidden="true">

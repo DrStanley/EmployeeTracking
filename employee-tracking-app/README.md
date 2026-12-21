@@ -44,6 +44,6 @@ Create accounts via the Register page. Use the **Admin** role to access
 
 ## Notes
 
-- Access tokens are stored in `sessionStorage`, refresh tokens in `localStorage`
+- Access and refresh tokens stay in `localStorage` until the user signs out
 - Tokens auto-refresh on 401 via `tokenRefreshInterceptor`
 - Dark mode and additional polish can be layered on top of the existing CSS custom properties in `src/styles/_variables.scss`

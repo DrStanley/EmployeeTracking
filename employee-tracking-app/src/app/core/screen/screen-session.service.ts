@@ -1,10 +1,8 @@
-import { inject, Injectable, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
-import { ScreenService } from '../services/screen.service';
+import { Injectable, signal } from '@angular/core';
+import { createZip } from './zip';
 
 @Injectable({ providedIn: 'root' })
 export class ScreenSessionService {
-  private readonly screenApi = inject(ScreenService);
 
   active = signal(false);
   frameCount = signal(0);
@@ -15,6 +13,7 @@ export class ScreenSessionService {
   private timer: number | null = null;
   private pending = false;
   private closing = false;
+  private frames: { name: string; capturedAt: string; bytes: Uint8Array }[] = [];
 
   async begin(intervalMinutes: number): Promise<void> {
     this.stopTracks();
@@ -56,9 +55,26 @@ export class ScreenSessionService {
   cancel(): void {
     this.pending = false;
     this.frameCount.set(0);
+    this.frames = [];
     this.active.set(false);
     this.shareStopped.set(false);
     this.stopTracks();
+  }
+
+  async buildArchive(): Promise<Blob | null> {
+    if (this.frames.length === 0) return null;
+    const archive = await createZip([
+      ...this.frames.map(frame => ({ name: frame.name, data: frame.bytes })),
+      {
+        name: 'manifest.json',
+        data: new TextEncoder().encode(JSON.stringify(this.frames.map(frame => ({
+          file: frame.name,
+          capturedAt: frame.capturedAt
+        }))))
+      }
+    ]);
+    this.frames = [];
+    return archive;
   }
 
   stopSharing(): void {
@@ -130,14 +146,16 @@ export class ScreenSessionService {
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     canvas.getContext('2d')?.drawImage(video, 0, 0);
-    const image = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+    const image = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.72));
     if (!image) return;
-    try {
-      await firstValueFrom(this.screenApi.uploadFrame(image, new Date().toISOString()));
-      this.frameCount.update(count => count + 1);
-    } catch (err) {
-      if (this.frameCount() === 0) throw err;
-    }
+    const capturedAt = new Date().toISOString();
+    const bytes = new Uint8Array(await image.arrayBuffer());
+    this.frames.push({
+      name: `${String(this.frames.length + 1).padStart(3, '0')}.jpg`,
+      capturedAt,
+      bytes
+    });
+    this.frameCount.update(count => count + 1);
   }
 
   private clearTimer(): void {

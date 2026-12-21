@@ -35,6 +35,7 @@ namespace EmployeeTracking.Infrastructure.Persistence
         public DbSet<ScreenReview> ScreenReviews => Set<ScreenReview>();
         public DbSet<ScreenCaptureFrame> ScreenCaptureFrames => Set<ScreenCaptureFrame>();
         public DbSet<ScreenAnalysisJob> ScreenAnalysisJobs => Set<ScreenAnalysisJob>();
+        public DbSet<AgentPresence> AgentPresences => Set<AgentPresence>();
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);

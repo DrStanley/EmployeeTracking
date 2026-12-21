@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:;" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EmpTrack Desktop</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="shell">
+    <header class="top">
+      <div>
+        <p class="eyebrow">EmpTrack Desktop</p>
+        <h1 id="title">Sign in</h1>
+      </div>
+      <span id="status-pill" class="pill">Signed out</span>
+    </header>
+
+    <p id="banner" class="banner hidden"></p>
+
+    <section id="login-view" class="card">
+      <p class="lede">This agent stays visible in the tray. While you are clocked in it records the screen and the name of the app in front.</p>
+      <p class="fineprint" id="env-line">Production API</p>
+      <label>
+        Email
+        <input id="email" type="email" autocomplete="username" />
+      </label>
+      <label>
+        Password
+        <input id="password" type="password" autocomplete="current-password" />
+      </label>
+      <button id="login-btn" class="primary" type="button">Sign in</button>
+    </section>
+
+    <section id="home-view" class="hidden">
+      <div class="card clock-card">
+        <p class="muted" id="user-line"></p>
+        <p class="timer" id="timer">0h 0m</p>
+        <p class="muted" id="clock-line">Clocked out</p>
+        <div class="actions">
+          <button id="clock-in-btn" class="primary" type="button">Clock in</button>
+          <button id="break-btn" class="secondary" type="button">Start break</button>
+          <button id="clock-out-btn" class="danger" type="button">Clock out</button>
+        </div>
+      </div>
+
+      <div class="card grid">
+        <div>
+          <p class="label">Current app</p>
+          <p id="current-app">—</p>
+        </div>
+        <div>
+          <p class="label">Idle</p>
+          <p id="idle-state">No</p>
+        </div>
+        <div>
+          <p class="label">Snapshots</p>
+          <p id="frame-count">0</p>
+        </div>
+        <div>
+          <p class="label">Last snapshot</p>
+          <p id="last-capture">—</p>
+        </div>
+        <div>
+          <p class="label">Device</p>
+          <p id="device-line">—</p>
+        </div>
+        <div>
+          <p class="label">Queued uploads</p>
+          <p id="queue-count">0</p>
+        </div>
+      </div>
+
+      <p class="fineprint">Closing this window keeps the agent in the tray. Tracking runs only while you are clocked in.</p>
+      <button id="logout-btn" class="ghost" type="button">Sign out</button>
+    </section>
+  </main>
+  <script src="renderer.js"></script>
+</body>
+</html>

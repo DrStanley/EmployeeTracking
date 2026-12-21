@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Observable, tap } from 'rxjs';
+import { firstValueFrom, Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { apiErrorMessage } from '../http/api-error';
 import { AuthStore } from './auth.store';
@@ -103,7 +103,20 @@ export class AuthService {
     return roles.some(r => this.hasRole(r));
   }
 
-  restoreSession(): void {
+  async restoreSession(): Promise<void> {
     this.store.restoreSession();
+    const accessToken = this.store.accessToken();
+    const refreshToken = this.store.refreshToken();
+    if (!refreshToken) return;
+    if (accessToken && this.store.isAuthenticated()) return;
+
+    try {
+      await firstValueFrom(this.refresh({
+        accessToken: accessToken ?? '',
+        refreshToken
+      }));
+    } catch {
+      this.store.clearAuth();
+    }
   }
 }

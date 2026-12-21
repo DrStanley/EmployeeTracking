@@ -1,7 +1,7 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../../core/auth/auth.service';
 import { AuthStore } from '../../../core/auth/auth.store';
@@ -14,10 +14,17 @@ import { ErrorNoticeComponent } from '../../../shared/components/error-notice/er
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss'
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
   readonly store = inject(AuthStore);
+
+  ngOnInit(): void {
+    if (this.store.refreshToken() || this.store.isAuthenticated()) {
+      this.router.navigateByUrl(this.store.accountStatus() === 'Suspended' ? '/account-suspended' : '/dashboard');
+    }
+  }
 
   showPassword = signal(false);
 

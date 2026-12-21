@@ -5,7 +5,7 @@ namespace EmployeeTracking.Application.ScreenCapture
 {
     public record GetScreenCaptureConfigQuery() : IRequest<ScreenCaptureConfigDto>;
 
-    public record UpdateScreenCaptureConfigCommand(bool Enabled, int IntervalMinutes) : IRequest<ScreenCaptureConfigDto>;
+    public record UpdateScreenCaptureConfigCommand(bool Enabled, int IntervalMinutes, string? ProductiveApps) : IRequest<ScreenCaptureConfigDto>;
 
     public record UploadScreenFrameCommand(
         Guid EmployeeId,
@@ -18,5 +18,20 @@ namespace EmployeeTracking.Application.ScreenCapture
         DateTimeOffset StartedAt,
         DateTimeOffset EndedAt) : IRequest<CompleteScreenReviewResult>;
 
-    public record GetScreenReviewsQuery() : IRequest<IReadOnlyList<ScreenReviewDto>>;
+    public record UploadScreenBatchCommand(
+        Guid EmployeeId,
+        Stream Archive) : IRequest<UploadScreenBatchResult>;
+
+    public record GetScreenReviewsQuery(
+        Guid RequesterId,
+        bool IsAdmin,
+        bool IsManager) : IRequest<IReadOnlyList<ScreenReviewDto>>;
+
+    public record HeartbeatCommand(
+        Guid EmployeeId,
+        string DeviceId,
+        string? Hostname,
+        string? Platform,
+        string? CurrentApp,
+        bool Idle) : IRequest;
 }

@@ -83,8 +83,7 @@ export const routes: Routes = [
       },
       {
         path: 'screen-reviews',
-        loadComponent: () => import('./features/screen-reviews/screen-reviews.component').then(m => m.ScreenReviewsComponent),
-        canActivate: [roleGuard(['Manager', 'Admin'])]
+        loadComponent: () => import('./features/screen-reviews/screen-reviews.component').then(m => m.ScreenReviewsComponent)
       },
       {
         path: 'notifications',

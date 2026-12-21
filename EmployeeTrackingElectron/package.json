@@ -1,0 +1,17 @@
+{
+  "name": "employee-tracking-electron",
+  "version": "1.0.0",
+  "description": "EmpTrack desktop agent for clock-in, screen snapshots, and app hours",
+  "main": "src/main/main.js",
+  "author": "EmpTrack",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "start:prod": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^33.3.1"
+  }
+}

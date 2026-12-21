@@ -40,7 +40,7 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
 
   readonly features = [
     { icon: 'schedule', title: 'Clock and breaks', text: 'Clock in shares your entire screen. Snapshots are sent while you work, and clock-out is saved right away.' },
-    { icon: 'monitor', title: 'Screen review', text: 'After clock-out, the session is reviewed in the background. Managers and admins read the result. Employees do not.' },
+    { icon: 'monitor', title: 'Screen review', text: 'After clock-out, the session is uploaded and reviewed. You can read your own review. Managers and admins can read every review.' },
     { icon: 'apps', title: 'App hours', text: 'Compare time spent in EmpTrack and other apps with the hours you actually clocked.' },
     { icon: 'event_note', title: 'Shift schedule', text: 'See the week you are assigned, including which days are off.' },
     { icon: 'calendar_month', title: 'PTO calendar', text: 'Approved time off and company holidays on one month view.' },

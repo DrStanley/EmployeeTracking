@@ -5,7 +5,8 @@ namespace EmployeeTracking.Application.DTOs
         decimal Hours,
         int SessionCount,
         DateTimeOffset LastUsedAt,
-        decimal Percent);
+        decimal Percent,
+        bool Productive = false);
 
     public record AppUsageSessionDto(
         Guid Id,
@@ -24,7 +25,9 @@ namespace EmployeeTracking.Application.DTOs
         int AppCount,
         int SessionCount,
         IReadOnlyList<AppUsageItemDto> Apps,
-        IReadOnlyList<AppUsageSessionDto> Sessions);
+        IReadOnlyList<AppUsageSessionDto> Sessions,
+        decimal ProductiveHours = 0,
+        decimal OtherHours = 0);
 
     public record UserActivitySummaryDto(
         Guid EmployeeId,

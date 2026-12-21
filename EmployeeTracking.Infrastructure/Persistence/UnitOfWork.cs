@@ -24,6 +24,7 @@ namespace EmployeeTracking.Infrastructure.Persistence
         public IAppUsageRepository AppUsage { get; }
         public IAuditLogRepository AuditLogs { get; }
         public IScreenCaptureRepository ScreenCapture { get; }
+        public IAgentPresenceRepository AgentPresence { get; }
 
         public UnitOfWork(AppDbContext context)
         {
@@ -44,6 +45,7 @@ namespace EmployeeTracking.Infrastructure.Persistence
             AppUsage = new AppUsageRepository(context);
             AuditLogs = new AuditLogRepository(context);
             ScreenCapture = new ScreenCaptureRepository(context);
+            AgentPresence = new AgentPresenceRepository(context);
         }
 
         public async Task<int> SaveChangesAsync(CancellationToken ct = default)
