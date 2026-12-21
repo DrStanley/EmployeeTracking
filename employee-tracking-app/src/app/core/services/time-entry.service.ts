@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { ClockInRequest, ClockInResponse, ClockOutResponse, TimeEntry } from '../models/time-entry.models';
+import { ClockInRequest, ClockInResponse, ClockOutResponse, ClockStatusResponse, TimeEntry } from '../models/time-entry.models';
 import { Presence, WeeklyHours, WorkedHours } from '../models/workspace.models';
 import { environment } from '../../../environments/environment';
 
@@ -25,10 +25,8 @@ export class TimeEntryService {
   getMyEntries(): Observable<TimeEntry[]> {
     return this.http.get<TimeEntry[]>(`${this.url}/my`);
   }
-  getClockStatus(): Observable<{ status: string; clockedInAt?: string; breakStartedAt?: string }> {
-    return this.http.get<{ status: string; clockedInAt?: string; breakStartedAt?: string }>(
-      `${this.url}/clock-status`
-    );
+  getClockStatus(): Observable<ClockStatusResponse> {
+    return this.http.get<ClockStatusResponse>(`${this.url}/clock-status`);
   }
   getTodayEntries(): Observable<any[]> {
     return this.http.get<any[]>(`${this.url}/today`);

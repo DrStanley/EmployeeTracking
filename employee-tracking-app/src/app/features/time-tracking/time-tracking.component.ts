@@ -12,7 +12,8 @@ import { ScreenSessionService } from '../../core/screen/screen-session.service';
 const STORAGE_KEYS = {
   status: 'et_clockStatus',
   clockedInAt: 'et_clockedInAt',
-  breakStartedAt: 'et_breakStartedAt'
+  breakStartedAt: 'et_breakStartedAt',
+  expectedClockOutAt: 'et_expectedClockOutAt'
 } as const;
 
 @Component({
@@ -33,6 +34,7 @@ export class TimeTrackingComponent implements OnInit, OnDestroy {
   status = signal<ClockStatus>('clocked-out');
   clockedInAt = signal<Date | null>(null);
   breakStartedAt = signal<Date | null>(null);
+  expectedClockOut = signal<Date | null>(null);
   includeLocation = signal(false);
   source = signal<TimeEntrySource>(TimeEntrySource.WebApp);
   loading = signal(false);
@@ -76,30 +78,47 @@ export class TimeTrackingComponent implements OnInit, OnDestroy {
       });
     });
     this.loadTodayEntries();
+    this.refreshStatus(false);
+    this.statusSub = interval(30000).subscribe(() => this.refreshStatus(true));
+  }
 
-    // Always load real status from API — works across devices and tabs
+  private statusSub?: Subscription;
+
+  private refreshStatus(fromPoll: boolean): void {
     this.timeEntryService.getClockStatus().subscribe({
       next: res => {
-        if (res.status === 'clocked-in' && res.clockedInAt) {
-          this.status.set('clocked-in');
-          this.clockedInAt.set(new Date(res.clockedInAt));
-          this.saveStatus('clocked-in', new Date(res.clockedInAt), null);
-        } else if (res.status === 'on-break' && res.clockedInAt) {
-          this.status.set('on-break');
-          this.clockedInAt.set(new Date(res.clockedInAt));
-          const breakAt = res.breakStartedAt ? new Date(res.breakStartedAt) : new Date();
-          this.breakStartedAt.set(breakAt);
-          this.saveStatus('on-break', new Date(res.clockedInAt), breakAt);
-        } else {
-          this.status.set('clocked-out');
-          this.clearStorage();
+        const wasIn = this.status() !== 'clocked-out';
+        this.applyStatus(res);
+        if (fromPoll && wasIn && this.status() === 'clocked-out') {
+          this.screenSession.stopSharing();
+          this.notice.set('You were clocked out automatically at the 9 hour limit.');
+          this.loadTodayEntries();
         }
       },
       error: () => {
-        // Fallback to sessionStorage if API is temporarily unreachable
-        this.restoreFromStorage();
+        if (!fromPoll) this.restoreFromStorage();
       }
     });
+  }
+
+  private applyStatus(res: { status: string; clockedInAt?: string; breakStartedAt?: string; expectedClockOutAt?: string | null }): void {
+    const expected = res.expectedClockOutAt ? new Date(res.expectedClockOutAt) : null;
+    this.expectedClockOut.set(expected);
+    if (res.status === 'clocked-in' && res.clockedInAt) {
+      this.status.set('clocked-in');
+      this.clockedInAt.set(new Date(res.clockedInAt));
+      this.saveStatus('clocked-in', new Date(res.clockedInAt), null, expected);
+    } else if (res.status === 'on-break' && res.clockedInAt) {
+      this.status.set('on-break');
+      this.clockedInAt.set(new Date(res.clockedInAt));
+      const breakAt = res.breakStartedAt ? new Date(res.breakStartedAt) : new Date();
+      this.breakStartedAt.set(breakAt);
+      this.saveStatus('on-break', new Date(res.clockedInAt), breakAt, expected);
+    } else {
+      this.status.set('clocked-out');
+      this.expectedClockOut.set(null);
+      this.clearStorage();
+    }
   }
   loadTodayEntries(): void {
     this.timeEntryService.getTodayEntries().subscribe({
@@ -109,6 +128,7 @@ export class TimeTrackingComponent implements OnInit, OnDestroy {
   }
   ngOnDestroy(): void {
     this.tickSub?.unsubscribe();
+    this.statusSub?.unsubscribe();
   }
 
   // ── Storage ────────────────────────────────────────────────────────────────
@@ -117,21 +137,25 @@ export class TimeTrackingComponent implements OnInit, OnDestroy {
     const saved = sessionStorage.getItem(STORAGE_KEYS.status) as ClockStatus | null;
     const inAt = sessionStorage.getItem(STORAGE_KEYS.clockedInAt);
     const breakAt = sessionStorage.getItem(STORAGE_KEYS.breakStartedAt);
+    const expectedAt = sessionStorage.getItem(STORAGE_KEYS.expectedClockOutAt);
 
     if (saved === 'clocked-in' && inAt) {
       this.status.set('clocked-in');
       this.clockedInAt.set(new Date(inAt));
+      this.expectedClockOut.set(expectedAt ? new Date(expectedAt) : null);
     } else if (saved === 'on-break' && inAt && breakAt) {
       this.status.set('on-break');
       this.clockedInAt.set(new Date(inAt));
       this.breakStartedAt.set(new Date(breakAt));
+      this.expectedClockOut.set(expectedAt ? new Date(expectedAt) : null);
     }
   }
 
   private saveStatus(
     status: ClockStatus,
     clockedInAt?: Date | null,
-    breakStartedAt?: Date | null
+    breakStartedAt?: Date | null,
+    expectedClockOutAt?: Date | null
   ): void {
     sessionStorage.setItem(STORAGE_KEYS.status, status);
     clockedInAt
@@ -140,6 +164,9 @@ export class TimeTrackingComponent implements OnInit, OnDestroy {
     breakStartedAt
       ? sessionStorage.setItem(STORAGE_KEYS.breakStartedAt, breakStartedAt.toISOString())
       : sessionStorage.removeItem(STORAGE_KEYS.breakStartedAt);
+    expectedClockOutAt
+      ? sessionStorage.setItem(STORAGE_KEYS.expectedClockOutAt, expectedClockOutAt.toISOString())
+      : sessionStorage.removeItem(STORAGE_KEYS.expectedClockOutAt);
   }
 
   private clearStorage(): void {
@@ -183,10 +210,12 @@ export class TimeTrackingComponent implements OnInit, OnDestroy {
       .subscribe({
         next: res => {
           const ts = new Date(res.timestamp);
+          const expected = res.expectedClockOutAt ? new Date(res.expectedClockOutAt) : null;
           this.status.set('clocked-in');
           this.clockedInAt.set(ts);
           this.breakStartedAt.set(null);
-          this.saveStatus('clocked-in', ts, null);
+          this.expectedClockOut.set(expected);
+          this.saveStatus('clocked-in', ts, null, expected);
           this.loadTodayEntries();
           this.loading.set(false);
         },
@@ -211,10 +240,12 @@ export class TimeTrackingComponent implements OnInit, OnDestroy {
 
     this.timeEntryService.clockOut({ source: this.source(), latitude: loc.lat, longitude: loc.lng })
       .subscribe({
-        next: () => {
+        next: res => {
+          if (res.message?.includes('automatically')) this.notice.set(res.message);
           this.status.set('clocked-out');
           this.clockedInAt.set(null);
           this.breakStartedAt.set(null);
+          this.expectedClockOut.set(null);
           this.clearStorage();
           this.loadTodayEntries();
           this.loading.set(false);

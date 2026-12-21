@@ -212,6 +212,8 @@ builder.Services.AddScoped<IEmailService, ResendEmailService>();
 builder.Services.AddScoped<IEmailNotificationService, EmailNotificationService>();
 
 // Background jobs
+builder.Services.AddScoped<IAutoClockOutService, AutoClockOutService>();
+builder.Services.AddHostedService<AutoClockOutJob>();
 builder.Services.AddHostedService<MissedPunchJob>();
 builder.Services.AddHostedService<PTOAccrualJob>();
 builder.Services.AddHostedService<OvertimeAlertJob>();

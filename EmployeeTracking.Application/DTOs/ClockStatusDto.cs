@@ -1,8 +1,9 @@
-﻿namespace EmployeeTracking.Application.DTOs
+namespace EmployeeTracking.Application.DTOs
 {
     public record ClockStatusDto(
         string Status,
         DateTimeOffset? ClockedInAt,
-        DateTimeOffset? BreakStartedAt
+        DateTimeOffset? BreakStartedAt,
+        DateTimeOffset? ExpectedClockOutAt
     );
 }

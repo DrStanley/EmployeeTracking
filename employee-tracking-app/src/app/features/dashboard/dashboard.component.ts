@@ -41,6 +41,7 @@ export class DashboardComponent implements OnInit {
   weekApps = signal<AppUsageItem[]>([]);
   clockStatus = signal<string>('clocked-out');
   clockedInAt = signal<string | null>(null);
+  expectedClockOutAt = signal<string | null>(null);
   presence = signal<Presence[]>([]);
 
   today = new Date();
@@ -83,6 +84,7 @@ export class DashboardComponent implements OnInit {
         if (res.status) {
           this.clockStatus.set(res.status.status);
           this.clockedInAt.set(res.status.clockedInAt ?? null);
+          this.expectedClockOutAt.set(res.status.expectedClockOutAt ?? null);
         }
         if (res.week) this.applyWeek(res.week);
         if (res.presence) this.presence.set(res.presence);

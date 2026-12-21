@@ -1,4 +1,4 @@
-﻿namespace EmployeeTracking.Application.DTOs
+namespace EmployeeTracking.Application.DTOs
 {
     /// <summary>Response returned after a successful clock-in.</summary>
     public record ClockInResponse(
@@ -12,6 +12,8 @@
         DateTimeOffset Timestamp,
 
         /// <summary>Human-readable confirmation message.</summary>
-        string Message
+        string Message,
+
+        DateTimeOffset? ExpectedClockOutAt = null
     );
 }

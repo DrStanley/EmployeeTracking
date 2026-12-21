@@ -1,4 +1,4 @@
-﻿using EmployeeTracking.Domain.Common;
+using EmployeeTracking.Domain.Common;
 using EmployeeTracking.Domain.Enums;
 using EmployeeTracking.Domain.ValueObjects;
 
@@ -11,6 +11,7 @@ namespace EmployeeTracking.Domain.Entities
         public TimeEntryType EntryType { get; private set; }
         public TimeEntrySource Source { get; private set; }
         public DateTimeOffset Timestamp { get; private set; }
+        public DateTimeOffset? ExpectedClockOutAt { get; private set; }
         public LocationMetadata? Location { get; private set; }
         public string? Notes { get; private set; }
         public bool IsDeleted { get; private set; }
@@ -38,6 +39,12 @@ namespace EmployeeTracking.Domain.Entities
                 Location = location,
                 Notes = notes
             };
+
+        public void SetExpectedClockOut(DateTimeOffset expected)
+        {
+            if (EntryType == TimeEntryType.ClockIn)
+                ExpectedClockOutAt = expected;
+        }
 
         public TimeEntry CreateCorrection(
             TimeEntryType newType,

@@ -21,6 +21,9 @@
         <p class="text-muted text-sm">
           @if (clockedInAt()) {
             Since {{ clockedInAt() | date:'h:mm a' }}
+            @if (expectedClockOutAt()) {
+              · out by {{ expectedClockOutAt() | date:'h:mm a' }}
+            }
           } @else {
             No open punch
           }

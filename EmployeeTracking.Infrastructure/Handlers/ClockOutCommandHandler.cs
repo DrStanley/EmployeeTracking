@@ -1,9 +1,11 @@
-﻿using EmployeeTracking.Application.Commands.ClockOut;
+using EmployeeTracking.Application.Commands.ClockOut;
 using EmployeeTracking.Application.DTOs;
 using EmployeeTracking.Application.Interfaces;
+using EmployeeTracking.Application.Time;
 using EmployeeTracking.Domain.Common;
 using EmployeeTracking.Domain.Entities;
 using EmployeeTracking.Domain.ValueObjects;
+using EmployeeTracking.Infrastructure.Services;
 using MediatR;
 
 namespace EmployeeTracking.Infrastructure.Handlers;
@@ -13,15 +15,18 @@ public class ClockOutCommandHandler : IRequestHandler<ClockOutCommand, ClockOutR
     private readonly IUnitOfWork _uow;
     private readonly ITimeEntryFactory _factory;
     private readonly ITimesheetCalculationService _calculator;
+    private readonly IAutoClockOutService _autoClockOut;
 
     public ClockOutCommandHandler(
         IUnitOfWork uow,
         ITimeEntryFactory factory,
-        ITimesheetCalculationService calculator)
+        ITimesheetCalculationService calculator,
+        IAutoClockOutService autoClockOut)
     {
         _uow = uow;
         _factory = factory;
         _calculator = calculator;
+        _autoClockOut = autoClockOut;
     }
 
     public async Task<ClockOutResponse> Handle(
@@ -30,6 +35,23 @@ public class ClockOutCommandHandler : IRequestHandler<ClockOutCommand, ClockOutR
         // 1. Verify employee exists
         var employee = await _uow.Employees.GetByIdAsync(request.EmployeeId, ct)
             ?? throw new NotFoundException(nameof(Employee), request.EmployeeId);
+
+        var automatic = await _autoClockOut.CloseIfDueAsync(request.EmployeeId, ct);
+        if (automatic is not null)
+        {
+            var open = await _uow.TimeEntries.GetByEmployeeAsync(request.EmployeeId, ct);
+            var started = open
+                .Where(e => e.EntryType == Domain.Enums.TimeEntryType.ClockIn && e.Timestamp < automatic.Timestamp)
+                .OrderByDescending(e => e.Timestamp)
+                .FirstOrDefault();
+            var hours = started is null ? 0m : (decimal)(automatic.Timestamp - started.Timestamp).TotalHours;
+            return new ClockOutResponse(
+                automatic.Id,
+                automatic.EmployeeId,
+                automatic.Timestamp,
+                Math.Round(hours, 2),
+                DailyClockLimit.AutoMessage);
+        }
 
         // 2. Must have an open clock-in
         var hasOpenPunch = await _uow.TimeEntries

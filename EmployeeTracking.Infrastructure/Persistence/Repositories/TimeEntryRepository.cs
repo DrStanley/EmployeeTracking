@@ -1,4 +1,4 @@
-﻿using EmployeeTracking.Domain.Entities;
+using EmployeeTracking.Domain.Entities;
 using EmployeeTracking.Domain.Enums;
 using EmployeeTracking.Domain.Interfaces.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -52,6 +52,19 @@ namespace EmployeeTracking.Infrastructure.Persistence.Repositories
                          && t.EntryType == TimeEntryType.ClockIn)
                 .OrderByDescending(t => t.Timestamp)
                 .FirstOrDefaultAsync(ct);
+
+        public async Task<IReadOnlyList<TimeEntry>> GetOpenClockInsAsync(CancellationToken ct = default)
+        {
+            var punches = await _context.TimeEntries
+                .Where(t => t.EntryType == TimeEntryType.ClockIn || t.EntryType == TimeEntryType.ClockOut)
+                .ToListAsync(ct);
+
+            return punches
+                .GroupBy(t => t.EmployeeId)
+                .Select(group => group.OrderByDescending(t => t.Timestamp).First())
+                .Where(t => t.EntryType == TimeEntryType.ClockIn)
+                .ToList();
+        }
 
         public async Task<IReadOnlyList<TimeEntry>> GetSinceAsync(
             DateTimeOffset from, CancellationToken ct = default)

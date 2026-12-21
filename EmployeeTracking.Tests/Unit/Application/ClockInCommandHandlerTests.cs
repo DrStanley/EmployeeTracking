@@ -1,4 +1,4 @@
-﻿using EmployeeTracking.Application.Commands.ClockIn;
+using EmployeeTracking.Application.Commands.ClockIn;
 using EmployeeTracking.Application.Interfaces;
 using EmployeeTracking.Domain.Common;
 using EmployeeTracking.Domain.Entities;
@@ -14,6 +14,7 @@ namespace EmployeeTracking.Tests.Unit.Application
     {
         private readonly Mock<IUnitOfWork> _uow;
         private readonly Mock<ITimeEntryFactory> _factory;
+        private readonly Mock<IAutoClockOutService> _autoClockOut;
         private readonly ClockInCommandHandler _handler;
 
         private static readonly Guid EmployeeId = Guid.NewGuid();
@@ -22,7 +23,10 @@ namespace EmployeeTracking.Tests.Unit.Application
         {
             _uow = new Mock<IUnitOfWork>();
             _factory = new Mock<ITimeEntryFactory>();
-            _handler = new ClockInCommandHandler(_uow.Object, _factory.Object);
+            _autoClockOut = new Mock<IAutoClockOutService>();
+            _autoClockOut.Setup(a => a.CloseIfDueAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((TimeEntry?)null);
+            _handler = new ClockInCommandHandler(_uow.Object, _factory.Object, _autoClockOut.Object);
         }
 
         private static Employee BuildActiveEmployee()
@@ -51,6 +55,9 @@ namespace EmployeeTracking.Tests.Unit.Application
 
             _uow.Setup(u => u.TimeEntries.HasOpenClockInAsync(It.IsAny<Guid>(), default))
                 .ReturnsAsync(false);
+            _uow.Setup(u => u.TimeEntries.GetByEmployeeAndDateRangeAsync(
+                It.IsAny<Guid>(), It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Array.Empty<TimeEntry>());
 
             _factory.Setup(f => f.CreateClockIn(
                 It.IsAny<Guid>(), It.IsAny<TimeEntrySource>(),
@@ -109,6 +116,9 @@ namespace EmployeeTracking.Tests.Unit.Application
 
             _uow.Setup(u => u.TimeEntries.HasOpenClockInAsync(It.IsAny<Guid>(), default))
                 .ReturnsAsync(true);
+            _uow.Setup(u => u.TimeEntries.GetByEmployeeAndDateRangeAsync(
+                It.IsAny<Guid>(), It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Array.Empty<TimeEntry>());
 
             var act = async () => await _handler.Handle(BuildCommand(), default);
 
@@ -128,6 +138,9 @@ namespace EmployeeTracking.Tests.Unit.Application
                 .ReturnsAsync(employee);
             _uow.Setup(u => u.TimeEntries.HasOpenClockInAsync(It.IsAny<Guid>(), default))
                 .ReturnsAsync(false);
+            _uow.Setup(u => u.TimeEntries.GetByEmployeeAndDateRangeAsync(
+                It.IsAny<Guid>(), It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Array.Empty<TimeEntry>());
             _factory.Setup(f => f.CreateClockIn(
                 It.IsAny<Guid>(), It.IsAny<TimeEntrySource>(),
                 It.IsAny<DateTimeOffset>(), null))

@@ -1,9 +1,10 @@
-﻿using EmployeeTracking.Application.Commands.ClockIn;
+using EmployeeTracking.Application.Commands.ClockIn;
 using EmployeeTracking.Application.DTOs;
 using EmployeeTracking.Application.Interfaces;
 using EmployeeTracking.Domain.Common;
 using EmployeeTracking.Domain.Entities;
 using EmployeeTracking.Domain.Enums;
+using EmployeeTracking.Infrastructure.Services;
 using MediatR;
 
 namespace EmployeeTracking.Infrastructure.Handlers
@@ -13,17 +14,21 @@ namespace EmployeeTracking.Infrastructure.Handlers
     {
         private readonly IUnitOfWork _uow;
         private readonly ITimeEntryFactory _factory;
+        private readonly IAutoClockOutService _autoClockOut;
 
-        public BreakStartCommandHandler(IUnitOfWork uow, ITimeEntryFactory factory)
+        public BreakStartCommandHandler(IUnitOfWork uow, ITimeEntryFactory factory, IAutoClockOutService autoClockOut)
         {
             _uow = uow;
             _factory = factory;
+            _autoClockOut = autoClockOut;
         }
 
         public async Task<BreakStartResponse> Handle(
             BreakStartCommand request, CancellationToken ct)
         {
-            // Must be clocked in to start a break
+            if (await _autoClockOut.CloseIfDueAsync(request.EmployeeId, ct) is not null)
+                throw new DomainException("You were clocked out automatically at the 9 hour limit.");
+
             var hasOpenPunch = await _uow.TimeEntries
                 .HasOpenClockInAsync(request.EmployeeId, ct);
 
