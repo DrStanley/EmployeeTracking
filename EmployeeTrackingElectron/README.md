@@ -15,7 +15,7 @@ It does not read keystrokes, clipboard contents, window titles, passwords, or fi
 
 ## Setup
 
-1. Start the Employee Tracking API.
+1. Confirm the production API is reachable at `https://employee-tracking-api.runasp.net/api`.
 2. Install and run the desktop agent:
 
 ```bash
@@ -34,8 +34,9 @@ Sign in with an Employee or Manager account. Admin accounts can open the agent b
 
 ## Clock-in flow
 
-1. Sign in.
-2. Clock in. If screen capture is enabled in admin policies, the agent takes a snapshot immediately and then on the configured interval.
+1. Sign in. The agent registers this computer and starts a local bridge on `127.0.0.1:47821`.
+2. Keep the agent running. The web app can clock in only when this local agent signs a server challenge.
+3. Clock in. If screen capture is enabled in admin policies, the agent takes a snapshot immediately and then on the configured interval.
 3. While clocked in, app sessions are posted to `/api/activity` with `source: System`.
 4. Clock out. The agent flushes the current app session and schedules the screen review.
 

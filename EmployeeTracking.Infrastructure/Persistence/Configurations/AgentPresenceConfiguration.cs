@@ -10,6 +10,7 @@ namespace EmployeeTracking.Infrastructure.Persistence.Configurations
         {
             builder.HasKey(p => p.Id);
             builder.Property(p => p.DeviceId).HasMaxLength(100).IsRequired();
+            builder.Property(p => p.DeviceSecret).HasMaxLength(128).IsRequired();
             builder.Property(p => p.Hostname).HasMaxLength(200);
             builder.Property(p => p.Platform).HasMaxLength(50);
             builder.Property(p => p.CurrentApp).HasMaxLength(100);

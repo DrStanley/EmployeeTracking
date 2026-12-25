@@ -43,8 +43,13 @@ namespace EmployeeTracking.Infrastructure.BackgroundJobs
         private async Task RunAsync(CancellationToken ct)
         {
             using var scope = _scopeFactory.CreateScope();
-            var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            var notifications = scope.ServiceProvider.GetRequiredService<INotificationService>();
+            await TenantJob.ForEachCompanyAsync(scope.ServiceProvider, token => RunForCompanyAsync(scope.ServiceProvider, token), ct);
+        }
+
+        private static async Task RunForCompanyAsync(IServiceProvider services, CancellationToken ct)
+        {
+            var uow = services.GetRequiredService<IUnitOfWork>();
+            var notifications = services.GetRequiredService<INotificationService>();
             var now = DateTimeOffset.UtcNow;
             var today = DateOnly.FromDateTime(now.UtcDateTime);
             var alreadySent = (await uow.Notifications.GetByTypeSinceAsync(

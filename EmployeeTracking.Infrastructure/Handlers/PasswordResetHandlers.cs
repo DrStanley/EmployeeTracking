@@ -17,21 +17,25 @@ namespace EmployeeTracking.Infrastructure.Handlers
         private readonly IEmailService _email;
         private readonly IConfiguration _config;
         private readonly ILogger<ForgotPasswordCommandHandler> _logger;
+        private readonly ITenantContext _tenant;
 
         public ForgotPasswordCommandHandler(
             UserManager<ApplicationUser> users,
             IEmailService email,
             IConfiguration config,
-            ILogger<ForgotPasswordCommandHandler> logger)
+            ILogger<ForgotPasswordCommandHandler> logger,
+            ITenantContext tenant)
         {
             _users = users;
             _email = email;
             _config = config;
             _logger = logger;
+            _tenant = tenant;
         }
 
         public async Task<Unit> Handle(ForgotPasswordCommand request, CancellationToken ct)
         {
+            using var bypass = _tenant.BeginBypass();
             var user = await _users.FindByEmailAsync(request.Email);
             if (user is null || string.IsNullOrWhiteSpace(user.Email) || user.AccountStatus == AccountStatus.Deleted)
                 return Unit.Value;
@@ -55,11 +59,17 @@ namespace EmployeeTracking.Infrastructure.Handlers
     public class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordCommand, Unit>
     {
         private readonly UserManager<ApplicationUser> _users;
+        private readonly ITenantContext _tenant;
 
-        public ResetPasswordCommandHandler(UserManager<ApplicationUser> users) => _users = users;
+        public ResetPasswordCommandHandler(UserManager<ApplicationUser> users, ITenantContext tenant)
+        {
+            _users = users;
+            _tenant = tenant;
+        }
 
         public async Task<Unit> Handle(ResetPasswordCommand request, CancellationToken ct)
         {
+            using var bypass = _tenant.BeginBypass();
             var user = await _users.FindByEmailAsync(request.Email);
             if (user is null || user.AccountStatus == AccountStatus.Deleted)
                 throw new DomainException("This reset link is invalid or has expired.");

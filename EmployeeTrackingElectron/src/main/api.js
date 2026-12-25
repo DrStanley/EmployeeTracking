@@ -3,6 +3,7 @@ const https = require('https');
 const { URL } = require('url');
 const store = require('./store');
 const { loadEnvironment } = require('./environment');
+const signer = require('./sign');
 
 function isLocalHost(hostname) {
   return hostname === 'localhost' || hostname === '127.0.0.1';
@@ -139,8 +140,8 @@ async function ensureToken() {
   return state.accessToken;
 }
 
-async function json(pathname, { method = 'GET', body, auth = true, retry = true } = {}) {
-  const headers = { Accept: 'application/json' };
+async function json(pathname, { method = 'GET', body, auth = true, retry = true, headers: extraHeaders = {} } = {}) {
+  const headers = { Accept: 'application/json', ...extraHeaders };
   let payload = null;
   if (body !== undefined) {
     payload = Buffer.from(JSON.stringify(body));
@@ -152,7 +153,7 @@ async function json(pathname, { method = 'GET', body, auth = true, retry = true 
   const res = await raw(pathname, { method, headers, body: payload });
   if (res.status === 401 && auth && retry) {
     await refreshTokens();
-    return json(pathname, { method, body, auth, retry: false });
+    return json(pathname, { method, body, auth, retry: false, headers: extraHeaders });
   }
 
   const parsed = parseBody(res.body);
@@ -160,6 +161,29 @@ async function json(pathname, { method = 'GET', body, auth = true, retry = true 
     throw new ApiError(errorMessage(res.status, parsed, 'The request failed.'), res.status, parsed);
   }
   return parsed;
+}
+
+function employeeId() {
+  const id = store.read().user?.employeeId;
+  if (!id) throw new ApiError('Sign in again.', 401, null);
+  return String(id).toLowerCase();
+}
+
+function requireSecret() {
+  const saved = store.read();
+  if (!saved.deviceSecret) throw new ApiError('This computer is not registered with EmpTrack.', 422, null);
+  return saved;
+}
+
+function screenHeaders() {
+  const saved = requireSecret();
+  const signedAt = signer.stamp();
+  const payload = signer.screenPayload(employeeId(), saved.deviceId, signedAt);
+  return {
+    'X-EmpTrack-Device-Id': saved.deviceId,
+    'X-EmpTrack-Signed-At': signedAt,
+    'X-EmpTrack-Signature': signer.sign(saved.deviceSecret, payload)
+  };
 }
 
 async function uploadBatch(archive) {
@@ -177,7 +201,8 @@ async function uploadBatch(archive) {
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': `multipart/form-data; boundary=${boundary}`,
-      'Content-Length': payload.length
+      'Content-Length': payload.length,
+      ...screenHeaders()
     },
     body: payload
   });
@@ -212,7 +237,8 @@ async function uploadFrame(image, capturedAt) {
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': `multipart/form-data; boundary=${boundary}`,
-      'Content-Length': payload.length
+      'Content-Length': payload.length,
+      ...screenHeaders()
     },
     body: payload
   });
@@ -228,13 +254,103 @@ async function uploadFrame(image, capturedAt) {
   return parsed;
 }
 
+async function registerDevice(device) {
+  const result = await json('/agent/register', {
+    method: 'POST',
+    body: {
+      deviceId: device.deviceId,
+      hostname: device.hostname,
+      platform: device.platform
+    }
+  });
+  store.update({ deviceSecret: result.deviceSecret });
+  return result;
+}
+
+async function attestChallenge(challenge) {
+  const saved = requireSecret();
+  const signedAt = signer.stamp();
+  const nonce = challenge.nonce;
+  const challengeId = String(challenge.challengeId).toLowerCase();
+  const payload = signer.clockInPayload(employeeId(), saved.deviceId, challengeId, nonce, signedAt);
+  return {
+    deviceId: saved.deviceId,
+    challengeId,
+    nonce,
+    signedAt,
+    signature: signer.sign(saved.deviceSecret, payload)
+  };
+}
+
+async function clockIn() {
+  const challenge = await json('/TimeEntry/clock-in/challenge', { method: 'POST', body: {} });
+  const proof = await attestChallenge(challenge);
+  return json('/TimeEntry/clock-in', {
+    method: 'POST',
+    body: {
+      source: 0,
+      deviceId: proof.deviceId,
+      challengeId: proof.challengeId,
+      nonce: proof.nonce,
+      signature: proof.signature,
+      signedAt: proof.signedAt
+    }
+  });
+}
+
+async function heartbeat(payload) {
+  const saved = requireSecret();
+  const signedAt = signer.stamp();
+  const body = {
+    ...payload,
+    signedAt,
+    signature: signer.sign(
+      saved.deviceSecret,
+      signer.heartbeatPayload(employeeId(), saved.deviceId, signedAt, payload.currentApp, payload.idle)
+    )
+  };
+  return json('/screen-capture/heartbeat', { method: 'POST', body });
+}
+
+async function recordActivity(session) {
+  const saved = requireSecret();
+  const signedAt = signer.stamp();
+  const startedAt = signer.stamp(session.startedAt);
+  const endedAt = signer.stamp(session.endedAt);
+  return json('/activity', {
+    method: 'POST',
+    body: {
+      appName: session.appName,
+      startedAt,
+      endedAt,
+      source: 'System',
+      deviceId: saved.deviceId,
+      signedAt,
+      signature: signer.sign(
+        saved.deviceSecret,
+        signer.activityPayload(employeeId(), saved.deviceId, signedAt, session.appName, startedAt, endedAt)
+      )
+    }
+  });
+}
+
+async function completeReview(startedAt, endedAt) {
+  return json('/screen-capture/reviews', {
+    method: 'POST',
+    body: { startedAt, endedAt },
+    headers: screenHeaders()
+  });
+}
+
 module.exports = {
   ApiError,
   apiUrl,
   json,
   uploadFrame,
   uploadBatch,
-  heartbeat: (payload) => json('/screen-capture/heartbeat', { method: 'POST', body: payload }),
+  registerDevice,
+  attestChallenge,
+  heartbeat,
   login: (email, password) => json('/auth/login', {
     method: 'POST',
     auth: false,
@@ -246,10 +362,7 @@ module.exports = {
   }).catch(() => null),
   me: () => json('/auth/me'),
   clockStatus: () => json('/TimeEntry/clock-status'),
-  clockIn: (deviceId) => json('/TimeEntry/clock-in', {
-    method: 'POST',
-    body: { source: 0, deviceId }
-  }),
+  clockIn,
   clockOut: (deviceId) => json('/TimeEntry/clock-out', {
     method: 'POST',
     body: { source: 0, deviceId }
@@ -257,12 +370,6 @@ module.exports = {
   breakStart: () => json('/TimeEntry/break-start', { method: 'POST', body: {} }),
   breakEnd: () => json('/TimeEntry/break-end', { method: 'POST', body: {} }),
   captureConfig: () => json('/screen-capture/config'),
-  completeReview: (startedAt, endedAt) => json('/screen-capture/reviews', {
-    method: 'POST',
-    body: { startedAt, endedAt }
-  }),
-  recordActivity: (session) => json('/activity', {
-    method: 'POST',
-    body: session
-  })
+  completeReview,
+  recordActivity
 };

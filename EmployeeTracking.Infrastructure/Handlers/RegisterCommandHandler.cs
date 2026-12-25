@@ -2,6 +2,7 @@ using EmployeeTracking.Application.Commands.Auth;
 using EmployeeTracking.Application.DTOs;
 using EmployeeTracking.Application.Interfaces;
 using EmployeeTracking.Domain.Common;
+using EmployeeTracking.Domain.Entities;
 using EmployeeTracking.Domain.Enums;
 using EmployeeTracking.Infrastructure.Identity;
 using MediatR;
@@ -15,23 +16,38 @@ namespace EmployeeTracking.Infrastructure.Handlers
         private readonly RoleManager<IdentityRole> _roleManager;
         private readonly IJwtTokenService _jwtTokenService;
         private readonly IUnitOfWork _uow;
+        private readonly ITenantContext _tenant;
 
         public RegisterCommandHandler(
             UserManager<ApplicationUser> userManager,
             RoleManager<IdentityRole> roleManager,
             IJwtTokenService jwtTokenService,
-            IUnitOfWork uow)
+            IUnitOfWork uow,
+            ITenantContext tenant)
         {
             _userManager = userManager;
             _roleManager = roleManager;
             _jwtTokenService = jwtTokenService;
             _uow = uow;
+            _tenant = tenant;
         }
 
         public async Task<AuthResponse> Handle(
             RegisterCommand request, CancellationToken ct)
         {
-            var existing = await _userManager.FindByEmailAsync(request.Email);
+            ApplicationUser? existing;
+            Company demo;
+            using (_tenant.BeginBypass())
+            {
+                demo = await _uow.Companies.GetByIdAsync(Company.DemoId, ct)
+                    ?? throw new DomainException("The demo company is not available.");
+                if (!demo.IsActive)
+                    throw new DomainException("The demo company is not available.");
+                existing = await _userManager.FindByEmailAsync(request.Email);
+            }
+
+            using var companyScope = _tenant.UseCompany(Company.DemoId);
+
             var employeeRecord = await _uow.Employees.GetByEmailAsync(request.Email, ct);
             if (existing is not null || employeeRecord?.AccountStatus == AccountStatus.Deleted)
                 throw new DomainException("An account with this email already exists.");
@@ -40,7 +56,8 @@ namespace EmployeeTracking.Infrastructure.Handlers
             {
                 UserName = request.Email,
                 Email = request.Email,
-                EmployeeId = Guid.Empty
+                EmployeeId = Guid.Empty,
+                CompanyId = Company.DemoId
             };
 
             var result = await _userManager.CreateAsync(user, request.Password);
@@ -67,8 +84,9 @@ namespace EmployeeTracking.Infrastructure.Handlers
             if (employeeRecord is not null && !string.IsNullOrWhiteSpace(employeeRecord.FullName))
                 fullName = employeeRecord.FullName;
             var accessToken = _jwtTokenService.GenerateAccessToken(
-                user.Id, user.Email!, fullName, user.EmployeeId, roles);
+                user.Id, user.Email!, fullName, user.EmployeeId, roles, user.CompanyId);
             var refreshToken = _jwtTokenService.GenerateRefreshToken(user.Id);
+            refreshToken.AssignCompany(Company.DemoId);
 
             await _uow.RefreshTokens.AddAsync(refreshToken, ct);
             await _uow.SaveChangesAsync(ct);

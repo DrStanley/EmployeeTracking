@@ -17,7 +17,9 @@ namespace EmployeeTracking.Application.DTOs
         string? Hostname,
         string? Platform,
         string? CurrentApp,
-        bool Idle);
+        bool Idle,
+        DateTimeOffset? SignedAt = null,
+        string? Signature = null);
 
     public record ScreenReviewDto(
         Guid Id,

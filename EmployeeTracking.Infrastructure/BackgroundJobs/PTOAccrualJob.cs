@@ -53,7 +53,19 @@ namespace EmployeeTracking.Infrastructure.BackgroundJobs
         private async Task RunAsync(CancellationToken ct)
         {
             using var scope = _scopeFactory.CreateScope();
-            var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            var accrued = 0;
+            await TenantJob.ForEachCompanyAsync(scope.ServiceProvider, async token =>
+            {
+                accrued += await AccrueCompanyAsync(scope.ServiceProvider, token);
+            }, ct);
+
+            _logger.LogInformation(
+                "PTOAccrualJob completed — accrued for {Count} employees.", accrued);
+        }
+
+        private static async Task<int> AccrueCompanyAsync(IServiceProvider services, CancellationToken ct)
+        {
+            var uow = services.GetRequiredService<IUnitOfWork>();
 
             var employees = await uow.Employees.GetAllAsync(ct);
             var year = DateTime.Now.Year;
@@ -81,9 +93,7 @@ namespace EmployeeTracking.Infrastructure.BackgroundJobs
             }
 
             await uow.SaveChangesAsync(ct);
-
-            _logger.LogInformation(
-                "PTOAccrualJob completed — accrued for {Count} employees.", accrued);
+            return accrued;
         }
     }
 }

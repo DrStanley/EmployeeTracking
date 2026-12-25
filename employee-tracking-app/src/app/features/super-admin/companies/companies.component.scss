@@ -1,0 +1,7 @@
+@use '../../../../styles/admin-panel';
+
+.error-banner { margin-bottom: 16px; }
+.form-card { margin-top: 24px; padding: 20px; display: grid; gap: 12px; }
+.form-card form { display: grid; gap: 10px; max-width: 420px; }
+.form-card input { padding: 8px 10px; }
+.form-actions { display: flex; gap: 8px; margin-top: 8px; }

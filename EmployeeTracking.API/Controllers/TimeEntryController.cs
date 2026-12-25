@@ -1,9 +1,11 @@
 ﻿using EmployeeTracking.API.Extensions;
+using EmployeeTracking.Application.Agent;
 using EmployeeTracking.Application.Commands.ClockIn;
 using EmployeeTracking.Application.Commands.ClockOut;
 using EmployeeTracking.Application.DTOs;
 using EmployeeTracking.Application.Queries.Timesheets;
 using EmployeeTracking.Application.Queries.Workspace;
+using EmployeeTracking.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -55,6 +57,12 @@ namespace EmployeeTracking.API.Controllers
         /// <response code="401">Unauthorized — token missing or expired.</response>
         /// <response code="403">Forbidden — role not allowed to clock in.</response>
         /// <response code="422">Business rule violation — already clocked in or employee inactive.</response>
+        [HttpPost("clock-in/challenge")]
+        [Authorize(Roles = "Employee,Manager")]
+        [ProducesResponseType(typeof(ClockInChallengeDto), StatusCodes.Status200OK)]
+        public async Task<IActionResult> ClockInChallenge(CancellationToken ct)
+            => Ok(await _mediator.Send(new IssueClockInChallengeCommand(User.GetEmployeeId()), ct));
+
         [HttpPost("clock-in")]
         [Authorize(Roles = "Employee,Manager")]
         [ProducesResponseType(typeof(ClockInResponse), StatusCodes.Status200OK)]
@@ -66,10 +74,14 @@ namespace EmployeeTracking.API.Controllers
             [FromBody] ClockInRequest request, CancellationToken ct)
             => Ok(await _mediator.Send(new ClockInCommand(
                 EmployeeId: User.GetEmployeeId(),
-                Source: request.Source,
+                Source: TimeEntrySource.WebApp,
                 Latitude: request.Latitude,
                 Longitude: request.Longitude,
-                DeviceId: request.DeviceId), ct));
+                DeviceId: request.DeviceId,
+                ChallengeId: request.ChallengeId,
+                Nonce: request.Nonce,
+                Signature: request.Signature,
+                SignedAt: request.SignedAt), ct));
         /// <summary>Start a break for the authenticated employee.</summary>
         [HttpPost("break-start")]
         [Authorize(Roles = "Employee,Manager")]
@@ -133,7 +145,7 @@ namespace EmployeeTracking.API.Controllers
             [FromBody] ClockInRequest request, CancellationToken ct)
             => Ok(await _mediator.Send(new ClockOutCommand(
                 EmployeeId: User.GetEmployeeId(),
-                Source: request.Source,
+                Source: TimeEntrySource.WebApp,
                 Latitude: request.Latitude,
                 Longitude: request.Longitude,
                 DeviceId: request.DeviceId), ct));

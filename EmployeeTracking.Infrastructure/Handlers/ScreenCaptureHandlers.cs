@@ -3,6 +3,7 @@ using EmployeeTracking.Application.Interfaces;
 using EmployeeTracking.Application.ScreenCapture;
 using EmployeeTracking.Domain.Common;
 using EmployeeTracking.Domain.Entities;
+using EmployeeTracking.Infrastructure.Services;
 using MediatR;
 
 namespace EmployeeTracking.Infrastructure.Handlers
@@ -57,15 +58,19 @@ namespace EmployeeTracking.Infrastructure.Handlers
     {
         private readonly IUnitOfWork _uow;
         private readonly IScreenImageStorage _storage;
+        private readonly IAgentAttestationService _attestation;
 
-        public UploadScreenFrameHandler(IUnitOfWork uow, IScreenImageStorage storage)
+        public UploadScreenFrameHandler(
+            IUnitOfWork uow, IScreenImageStorage storage, IAgentAttestationService attestation)
         {
             _uow = uow;
             _storage = storage;
+            _attestation = attestation;
         }
 
         public async Task<ScreenFrameDto> Handle(UploadScreenFrameCommand request, CancellationToken ct)
         {
+            await AgentScreenGuard.RequireAsync(_uow, _attestation, request.EmployeeId, request.DeviceId, request.SignedAt, request.Signature, ct);
             var key = await _storage.SaveAsync(request.EmployeeId, request.Content, request.ContentType, ct);
             var frame = ScreenCaptureFrame.Record(request.EmployeeId, request.CapturedAt, key);
             await _uow.ScreenCapture.AddFrameAsync(frame, ct);
@@ -77,11 +82,18 @@ namespace EmployeeTracking.Infrastructure.Handlers
     public class CompleteScreenReviewHandler : IRequestHandler<CompleteScreenReviewCommand, CompleteScreenReviewResult>
     {
         private readonly IUnitOfWork _uow;
+        private readonly IAgentAttestationService _attestation;
 
-        public CompleteScreenReviewHandler(IUnitOfWork uow) => _uow = uow;
+        public CompleteScreenReviewHandler(IUnitOfWork uow, IAgentAttestationService attestation)
+        {
+            _uow = uow;
+            _attestation = attestation;
+        }
 
         public async Task<CompleteScreenReviewResult> Handle(CompleteScreenReviewCommand request, CancellationToken ct)
         {
+            await AgentScreenGuard.RequireSignatureAsync(
+                _attestation, request.EmployeeId, request.DeviceId, request.SignedAt, request.Signature, ct);
             var employee = await _uow.Employees.GetByIdAsync(request.EmployeeId, ct)
                 ?? throw new NotFoundException(nameof(Employee), request.EmployeeId);
 
@@ -106,15 +118,20 @@ namespace EmployeeTracking.Infrastructure.Handlers
     {
         private readonly IUnitOfWork _uow;
         private readonly IScreenImageStorage _storage;
+        private readonly IAgentAttestationService _attestation;
 
-        public UploadScreenBatchHandler(IUnitOfWork uow, IScreenImageStorage storage)
+        public UploadScreenBatchHandler(
+            IUnitOfWork uow, IScreenImageStorage storage, IAgentAttestationService attestation)
         {
             _uow = uow;
             _storage = storage;
+            _attestation = attestation;
         }
 
         public async Task<UploadScreenBatchResult> Handle(UploadScreenBatchCommand request, CancellationToken ct)
         {
+            await AgentScreenGuard.RequireSignatureAsync(
+                _attestation, request.EmployeeId, request.DeviceId, request.SignedAt, request.Signature, ct);
             using var zip = new System.IO.Compression.ZipArchive(request.Archive, System.IO.Compression.ZipArchiveMode.Read, leaveOpen: true);
             var manifest = ReadManifest(zip);
             var count = 0;
@@ -171,20 +188,36 @@ namespace EmployeeTracking.Infrastructure.Handlers
     public class HeartbeatHandler : IRequestHandler<HeartbeatCommand>
     {
         private readonly IUnitOfWork _uow;
-        public HeartbeatHandler(IUnitOfWork uow) => _uow = uow;
+
+        private readonly IAgentAttestationService _attestation;
+
+        public HeartbeatHandler(IUnitOfWork uow, IAgentAttestationService attestation)
+        {
+            _uow = uow;
+            _attestation = attestation;
+        }
 
         public async Task Handle(HeartbeatCommand request, CancellationToken ct)
         {
-            var presence = await _uow.AgentPresence.GetAsync(request.EmployeeId, request.DeviceId, ct);
-            if (presence == null)
-            {
-                presence = AgentPresence.Register(
-                    request.EmployeeId,
-                    request.DeviceId,
-                    request.Hostname ?? string.Empty,
-                    request.Platform ?? string.Empty);
-                await _uow.AgentPresence.AddAsync(presence, ct);
-            }
+            if (request.SignedAt is null)
+                throw new DomainException("Heartbeat must be signed by EmpTrack Desktop.");
+
+            var payload = AgentSignature.HeartbeatPayload(
+                request.EmployeeId,
+                request.DeviceId,
+                request.SignedAt.Value,
+                request.CurrentApp,
+                request.Idle);
+            await _attestation.VerifySignedRequestAsync(
+                request.EmployeeId,
+                request.DeviceId,
+                request.SignedAt,
+                request.Signature,
+                payload,
+                ct);
+
+            var presence = await _uow.AgentPresence.GetAsync(request.EmployeeId, request.DeviceId, ct)
+                ?? throw new DomainException("This computer is not registered with EmpTrack Desktop.");
 
             presence.Touch(request.Hostname ?? string.Empty, request.Platform ?? string.Empty, request.CurrentApp, request.Idle);
             await _uow.SaveChangesAsync(ct);
@@ -224,6 +257,39 @@ namespace EmployeeTracking.Infrastructure.Handlers
                 Array.Empty<string>(),
                 job.Status == ScreenAnalysisStatus.Failed ? "Failed" : "Running"));
             return ready.Concat(waiting).OrderByDescending(item => item.EndedAt).Take(50).ToList();
+        }
+    }
+
+    internal static class AgentScreenGuard
+    {
+        public static async Task RequireAsync(
+            IUnitOfWork uow,
+            IAgentAttestationService attestation,
+            Guid employeeId,
+            string? deviceId,
+            DateTimeOffset? signedAt,
+            string? signature,
+            CancellationToken ct)
+        {
+            await RequireSignatureAsync(attestation, employeeId, deviceId, signedAt, signature, ct);
+            if (!await uow.TimeEntries.HasOpenClockInAsync(employeeId, ct))
+                throw new DomainException("Screen snapshots can only be uploaded while clocked in.");
+        }
+
+        public static Task RequireSignatureAsync(
+            IAgentAttestationService attestation,
+            Guid employeeId,
+            string? deviceId,
+            DateTimeOffset? signedAt,
+            string? signature,
+            CancellationToken ct)
+        {
+            if (signedAt is null || string.IsNullOrWhiteSpace(deviceId))
+                throw new DomainException("Screen uploads must be signed by EmpTrack Desktop.");
+
+            var payload = AgentSignature.ScreenPayload(employeeId, deviceId, signedAt.Value);
+            return attestation.VerifySignedRequestAsync(
+                employeeId, deviceId, signedAt, signature, payload, ct);
         }
     }
 }

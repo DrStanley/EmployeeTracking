@@ -11,16 +11,25 @@ namespace EmployeeTracking.Application.ScreenCapture
         Guid EmployeeId,
         DateTimeOffset CapturedAt,
         Stream Content,
-        string ContentType) : IRequest<ScreenFrameDto>;
+        string ContentType,
+        string? DeviceId = null,
+        DateTimeOffset? SignedAt = null,
+        string? Signature = null) : IRequest<ScreenFrameDto>;
 
     public record CompleteScreenReviewCommand(
         Guid EmployeeId,
         DateTimeOffset StartedAt,
-        DateTimeOffset EndedAt) : IRequest<CompleteScreenReviewResult>;
+        DateTimeOffset EndedAt,
+        string? DeviceId = null,
+        DateTimeOffset? SignedAt = null,
+        string? Signature = null) : IRequest<CompleteScreenReviewResult>;
 
     public record UploadScreenBatchCommand(
         Guid EmployeeId,
-        Stream Archive) : IRequest<UploadScreenBatchResult>;
+        Stream Archive,
+        string? DeviceId = null,
+        DateTimeOffset? SignedAt = null,
+        string? Signature = null) : IRequest<UploadScreenBatchResult>;
 
     public record GetScreenReviewsQuery(
         Guid RequesterId,
@@ -33,5 +42,7 @@ namespace EmployeeTracking.Application.ScreenCapture
         string? Hostname,
         string? Platform,
         string? CurrentApp,
-        bool Idle) : IRequest;
+        bool Idle,
+        DateTimeOffset? SignedAt = null,
+        string? Signature = null) : IRequest;
 }

@@ -15,21 +15,29 @@ namespace EmployeeTracking.Infrastructure.Handlers
     {
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly AppDbContext _db;
+        private readonly ITenantContext _tenant;
 
-        public ListPeopleHandler(UserManager<ApplicationUser> userManager, AppDbContext db)
+        public ListPeopleHandler(UserManager<ApplicationUser> userManager, AppDbContext db, ITenantContext tenant)
         {
             _userManager = userManager;
             _db = db;
+            _tenant = tenant;
         }
 
         public async Task<IReadOnlyList<PersonAccountDto>> Handle(ListPeopleQuery request, CancellationToken ct)
         {
-            var users = await _userManager.Users.OrderBy(u => u.Email).ToListAsync(ct);
+            var companyId = _tenant.RequireCompanyId();
+            var users = await _userManager.Users
+                .Where(u => u.CompanyId == companyId)
+                .OrderBy(u => u.Email)
+                .ToListAsync(ct);
             var employees = await _db.Employees.AsNoTracking().ToListAsync(ct);
             var people = new List<PersonAccountDto>();
             foreach (var user in users)
             {
                 var roles = await _userManager.GetRolesAsync(user);
+                if (roles.Contains("SuperAdmin"))
+                    continue;
                 people.Add(PersonMapper.From(user, roles, employees));
             }
             return people;
@@ -41,21 +49,23 @@ namespace EmployeeTracking.Infrastructure.Handlers
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly RoleManager<IdentityRole> _roleManager;
         private readonly AppDbContext _db;
+        private readonly ITenantContext _tenant;
 
         public SetPersonRoleHandler(
             UserManager<ApplicationUser> userManager,
             RoleManager<IdentityRole> roleManager,
-            AppDbContext db)
+            AppDbContext db,
+            ITenantContext tenant)
         {
             _userManager = userManager;
             _roleManager = roleManager;
             _db = db;
+            _tenant = tenant;
         }
 
         public async Task<PersonAccountDto> Handle(SetPersonRoleCommand request, CancellationToken ct)
         {
-            var user = await _userManager.FindByIdAsync(request.UserId)
-                ?? throw new DomainException("That account was not found.");
+            var user = await CompanyPeople.RequireCompanyUser(_userManager, _tenant, request.UserId);
             await PersonRoles.Assign(_userManager, _roleManager, user, request.Role);
             var roles = await _userManager.GetRolesAsync(user);
             var employees = await _db.Employees.AsNoTracking().ToListAsync(ct);
@@ -69,28 +79,37 @@ namespace EmployeeTracking.Infrastructure.Handlers
         private readonly RoleManager<IdentityRole> _roleManager;
         private readonly IUnitOfWork _uow;
         private readonly AppDbContext _db;
+        private readonly ITenantContext _tenant;
 
         public AddPersonHandler(
             UserManager<ApplicationUser> userManager,
             RoleManager<IdentityRole> roleManager,
             IUnitOfWork uow,
-            AppDbContext db)
+            AppDbContext db,
+            ITenantContext tenant)
         {
             _userManager = userManager;
             _roleManager = roleManager;
             _uow = uow;
             _db = db;
+            _tenant = tenant;
         }
 
         public async Task<PersonAccountDto> Handle(AddPersonCommand request, CancellationToken ct)
         {
+            var companyId = _tenant.RequireCompanyId();
             var role = PersonRoles.RequireAssignable(request.Role);
             if (string.IsNullOrWhiteSpace(request.FirstName) || string.IsNullOrWhiteSpace(request.LastName)
                 || string.IsNullOrWhiteSpace(request.JobTitle) || string.IsNullOrWhiteSpace(request.EmployeeNumber))
                 throw new DomainException("Name, job title, and employee number are required.");
             var email = request.Email.Trim();
-            if (await _userManager.FindByEmailAsync(email) is not null)
-                throw new DomainException("An account with this email already exists. Change their role instead.");
+
+            using (_tenant.BeginBypass())
+            {
+                if (await _userManager.FindByEmailAsync(email) is not null)
+                    throw new DomainException("An account with this email already exists. Change their role instead.");
+            }
+
             if (await _uow.Employees.GetByEmailAsync(email, ct) is not null)
                 throw new DomainException("An employee with this email already exists.");
 
@@ -115,12 +134,14 @@ namespace EmployeeTracking.Infrastructure.Handlers
                 Guid.Empty,
                 policy.Id,
                 EmploymentType.FullTime);
+            employee.AssignCompany(companyId);
 
             var user = new ApplicationUser
             {
                 UserName = email,
                 Email = email,
-                EmployeeId = employee.Id
+                EmployeeId = employee.Id,
+                CompanyId = companyId
             };
             var created = await _userManager.CreateAsync(user, request.Password);
             if (!created.Succeeded)
@@ -135,6 +156,24 @@ namespace EmployeeTracking.Infrastructure.Handlers
 
             var roles = await _userManager.GetRolesAsync(user);
             return PersonMapper.From(user, roles, new[] { employee });
+        }
+    }
+
+    internal static class CompanyPeople
+    {
+        public static async Task<ApplicationUser> RequireCompanyUser(
+            UserManager<ApplicationUser> users,
+            ITenantContext tenant,
+            string userId)
+        {
+            var companyId = tenant.RequireCompanyId();
+            var user = await users.FindByIdAsync(userId)
+                ?? throw new DomainException("That account was not found.");
+            if (user.CompanyId != companyId)
+                throw new DomainException("That account was not found.");
+            if (await users.IsInRoleAsync(user, "SuperAdmin"))
+                throw new DomainException("That account was not found.");
+            return user;
         }
     }
 
@@ -155,7 +194,7 @@ namespace EmployeeTracking.Infrastructure.Handlers
             string role)
         {
             var value = RequireAssignable(role);
-            if (await users.IsInRoleAsync(user, "Admin"))
+            if (await users.IsInRoleAsync(user, "Admin") || await users.IsInRoleAsync(user, "SuperAdmin"))
                 throw new DomainException("An admin account cannot be changed here.");
 
             foreach (var existing in new[] { "Employee", "Manager" })
@@ -199,15 +238,18 @@ namespace EmployeeTracking.Infrastructure.Handlers
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IUnitOfWork _uow;
         private readonly AppDbContext _db;
+        private readonly ITenantContext _tenant;
 
         public SetPersonStatusHandler(
             UserManager<ApplicationUser> userManager,
             IUnitOfWork uow,
-            AppDbContext db)
+            AppDbContext db,
+            ITenantContext tenant)
         {
             _userManager = userManager;
             _uow = uow;
             _db = db;
+            _tenant = tenant;
         }
 
         public async Task<PersonAccountDto> Handle(SetPersonStatusCommand request, CancellationToken ct)
@@ -216,8 +258,7 @@ namespace EmployeeTracking.Infrastructure.Handlers
                 || !Enum.IsDefined(status))
                 throw new DomainException("Status must be Active, Suspended, or Deleted.");
 
-            var user = await _userManager.FindByIdAsync(request.UserId)
-                ?? throw new DomainException("That account was not found.");
+            var user = await CompanyPeople.RequireCompanyUser(_userManager, _tenant, request.UserId);
             if (await _userManager.IsInRoleAsync(user, "Admin"))
                 throw new DomainException("An admin account cannot be changed here.");
 

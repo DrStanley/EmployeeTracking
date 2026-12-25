@@ -9,6 +9,9 @@ namespace EmployeeTracking.Application.Commands.Activity
         string AppName,
         DateTimeOffset StartedAt,
         DateTimeOffset EndedAt,
-        AppUsageSource Source
+        AppUsageSource Source,
+        string? DeviceId = null,
+        DateTimeOffset? SignedAt = null,
+        string? Signature = null
     ) : IRequest<RecordAppUsageResult>;
 }

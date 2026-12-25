@@ -7,6 +7,7 @@ namespace EmployeeTracking.Domain.Entities
         public Guid Id { get; private set; }
         public Guid EmployeeId { get; private set; }
         public string DeviceId { get; private set; } = string.Empty;
+        public string DeviceSecret { get; private set; } = string.Empty;
         public string Hostname { get; private set; } = string.Empty;
         public string Platform { get; private set; } = string.Empty;
         public string? CurrentApp { get; private set; }
@@ -32,6 +33,15 @@ namespace EmployeeTracking.Domain.Entities
                 LastSeenAt = DateTimeOffset.UtcNow
             };
         }
+
+        public void BindSecret(string secret)
+        {
+            if (string.IsNullOrWhiteSpace(secret) || secret.Trim().Length < 32)
+                throw new DomainException("Device secret is required.");
+            DeviceSecret = secret.Trim();
+        }
+
+        public bool HasSecret => !string.IsNullOrWhiteSpace(DeviceSecret);
 
         public void Touch(string hostname, string platform, string? currentApp, bool idle)
         {

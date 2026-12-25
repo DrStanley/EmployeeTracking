@@ -1,11 +1,14 @@
 using EmployeeTracking.API.Extensions;
 using EmployeeTracking.API.Middleware;
+using EmployeeTracking.API.Tenancy;
 using EmployeeTracking.Application.Behaviours;
 using EmployeeTracking.Application.Interfaces;
 using EmployeeTracking.Domain.Entities;
 using EmployeeTracking.Infrastructure.BackgroundJobs;
 using EmployeeTracking.Infrastructure.Identity;
+using EmployeeTracking.Domain.Interfaces.Repositories;
 using EmployeeTracking.Infrastructure.Persistence;
+using EmployeeTracking.Infrastructure.Persistence.Repositories;
 using EmployeeTracking.Infrastructure.ScreenCapture;
 using EmployeeTracking.Infrastructure.Services;
 using FluentValidation;
@@ -189,6 +192,9 @@ builder.Services.AddAutoMapper(cfg => { },
 
 
 // ── Custom Services ───
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
+builder.Services.AddScoped<ICompanyRepository, CompanyRepository>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<ITimeEntryFactory, TimeEntryFactory>();
@@ -213,7 +219,10 @@ builder.Services.AddScoped<IEmailNotificationService, EmailNotificationService>(
 
 // Background jobs
 builder.Services.AddScoped<IAutoClockOutService, AutoClockOutService>();
+builder.Services.AddScoped<IAgentAttestationService, AgentAttestationService>();
+builder.Services.AddScoped<IAgentWatchdogService, AgentWatchdogService>();
 builder.Services.AddHostedService<AutoClockOutJob>();
+builder.Services.AddHostedService<AgentWatchdogJob>();
 builder.Services.AddHostedService<MissedPunchJob>();
 builder.Services.AddHostedService<PTOAccrualJob>();
 builder.Services.AddHostedService<OvertimeAlertJob>();
@@ -306,14 +315,19 @@ try
     {
         using (var scope = app.Services.CreateScope())
         {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Database.MigrateAsync();
+
             var roleManager = scope.ServiceProvider
                 .GetRequiredService<RoleManager<IdentityRole>>();
 
-            foreach (var role in new[] { "Employee", "Manager", "Admin" })
+            foreach (var role in new[] { "Employee", "Manager", "Admin", "SuperAdmin" })
             {
                 if (!await roleManager.RoleExistsAsync(role))
                     await roleManager.CreateAsync(new IdentityRole(role));
             }
+
+            await SeedTenantDataAsync(app);
         }
 
         if (app.Environment.IsDevelopment())
@@ -350,10 +364,79 @@ static async Task<bool> DatabaseIsReachableAsync(WebApplication app)
     }
 }
 
+static async Task SeedTenantDataAsync(WebApplication app)
+{
+    using var scope = app.Services.CreateScope();
+    var tenant = scope.ServiceProvider.GetRequiredService<ITenantContext>();
+    using var bypass = tenant.BeginBypass();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+    if (!await db.Companies.AnyAsync(c => c.Id == Company.DemoId))
+    {
+        db.Companies.Add(Company.CreateDemo());
+        await db.SaveChangesAsync();
+    }
+
+    var demoId = Company.DemoId;
+    await db.Database.ExecuteSqlInterpolatedAsync(
+        $"UPDATE AspNetUsers SET CompanyId = {demoId} WHERE CompanyId IS NULL AND Id NOT IN (SELECT ur.UserId FROM AspNetUserRoles ur INNER JOIN AspNetRoles r ON r.Id = ur.RoleId WHERE r.Name = {"SuperAdmin"})");
+
+    foreach (var table in new[]
+    {
+        "Employees", "Departments", "Shifts", "TimeEntries", "BreakEntries", "Timesheets", "TimesheetLines",
+        "ApprovalActions", "PTORequests", "PTOBalances", "OvertimeRules", "AttendancePolicies", "PayPeriods",
+        "PayrollReports", "Notifications", "AuditLogs", "Holidays", "RefreshTokens", "AppUsageSessions",
+        "ScreenCaptureConfigs", "ScreenReviews", "ScreenCaptureFrames", "ScreenAnalysisJobs", "AgentPresences",
+        "AgentClockChallenges", "Companies"
+    })
+    {
+        if (table == "Companies")
+            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE Companies SET CompanyId = Id WHERE CompanyId = {Guid.Empty} OR CompanyId IS NULL");
+        else
+            await db.Database.ExecuteSqlRawAsync($"UPDATE [{table}] SET CompanyId = '{demoId}' WHERE CompanyId = '{Guid.Empty}' OR CompanyId IS NULL");
+    }
+
+    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    var email = app.Configuration["SuperAdmin:Email"];
+    var password = app.Configuration["SuperAdmin:Password"];
+    if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+    {
+        if (!app.Environment.IsDevelopment())
+            return;
+        email = "superadmin@demo.local";
+        password = "SuperAdmin123!";
+    }
+
+    var superAdmin = await userManager.FindByEmailAsync(email);
+    if (superAdmin is null)
+    {
+        superAdmin = new ApplicationUser
+        {
+            UserName = email,
+            Email = email,
+            EmailConfirmed = true,
+            EmployeeId = Guid.Empty,
+            CompanyId = null
+        };
+        var created = await userManager.CreateAsync(superAdmin, password);
+        if (!created.Succeeded)
+        {
+            app.Logger.LogError("Could not create the super admin account: {Errors}",
+                string.Join(", ", created.Errors.Select(e => e.Description)));
+            return;
+        }
+    }
+
+    if (!await userManager.IsInRoleAsync(superAdmin, "SuperAdmin"))
+        await userManager.AddToRoleAsync(superAdmin, "SuperAdmin");
+}
+
 static async Task SeedDevelopmentDataAsync(WebApplication app)
 {
     using (var scope = app.Services.CreateScope())
     {
+        var tenant = scope.ServiceProvider.GetRequiredService<ITenantContext>();
+        using var companyScope = tenant.UseCompany(Company.DemoId);
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
         if (!db.Departments.Any())

@@ -35,8 +35,11 @@ export const AuthStore = signalStore(
     isEmployee: computed(() => store.user()?.roles.includes('Employee') ?? false),
     isManager:  computed(() => store.user()?.roles.includes('Manager') ?? false),
     isAdmin:    computed(() => store.user()?.roles.includes('Admin') ?? false),
+    isSuperAdmin: computed(() => store.user()?.roles.includes('SuperAdmin') ?? false),
+    homePath: computed(() => store.user()?.roles.includes('SuperAdmin') ? '/companies' : '/dashboard'),
     primaryRole: computed(() => {
       const roles = store.user()?.roles ?? [];
+      if (roles.includes('SuperAdmin')) return 'SuperAdmin';
       if (roles.includes('Admin'))   return 'Admin';
       if (roles.includes('Manager')) return 'Manager';
       return 'Employee';

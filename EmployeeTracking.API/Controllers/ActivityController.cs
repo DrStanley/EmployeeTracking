@@ -43,7 +43,10 @@ namespace EmployeeTracking.API.Controllers
                 AppName: request.AppName,
                 StartedAt: request.StartedAt,
                 EndedAt: request.EndedAt,
-                Source: source), ct);
+                Source: source,
+                DeviceId: request.DeviceId,
+                SignedAt: request.SignedAt,
+                Signature: request.Signature), ct);
 
             return Ok(result);
         }

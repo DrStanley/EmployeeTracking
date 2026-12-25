@@ -44,7 +44,9 @@ export class AuthService {
           this.store.setAccountStatus(res.accountStatus);
           this.store.setLoading(false);
 
-          this.router.navigate(res.accountStatus === 'Suspended' ? ['/account-suspended'] : ['/dashboard']);
+          this.router.navigate(res.accountStatus === 'Suspended'
+            ? ['/account-suspended']
+            : [this.store.homePath()]);
         },
         error: err => this.store.setError(apiErrorMessage(err, 'Login failed'))
       })
@@ -68,7 +70,9 @@ export class AuthService {
           this.store.setTokens(res.accessToken, res.refreshToken, res.fullName);
           this.store.setAccountStatus(res.accountStatus);
           this.store.setLoading(false);
-          this.router.navigate(res.accountStatus === 'Suspended' ? ['/account-suspended'] : ['/dashboard']);
+          this.router.navigate(res.accountStatus === 'Suspended'
+            ? ['/account-suspended']
+            : [this.store.homePath()]);
         },
         error: err => this.store.setError(apiErrorMessage(err, 'Could not create the account.'))
       })

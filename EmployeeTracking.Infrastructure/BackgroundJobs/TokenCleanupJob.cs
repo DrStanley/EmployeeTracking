@@ -45,6 +45,8 @@ namespace EmployeeTracking.Infrastructure.BackgroundJobs
         private async Task RunAsync(CancellationToken ct)
         {
             using var scope = _scopeFactory.CreateScope();
+            var tenant = scope.ServiceProvider.GetRequiredService<EmployeeTracking.Application.Interfaces.ITenantContext>();
+            using var bypass = tenant.BeginBypass();
             var context = scope.ServiceProvider
                 .GetRequiredService<Infrastructure.Persistence.AppDbContext>();
 

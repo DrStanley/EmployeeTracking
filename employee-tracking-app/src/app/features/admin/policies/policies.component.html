@@ -50,8 +50,9 @@
   
   <div class="card capture-card">
     <h3>Screen capture</h3>
-    <p class="text-secondary text-sm">Employees must share their entire screen to clock in. Snapshots are sent to the
-      server as one compressed archive when they clock out. Snapshots are stored in ImageKit when it is configured.</p>
+    <p class="text-secondary text-sm">Employees must run EmpTrack Desktop on the same computer to clock in. The desktop
+      agent captures the screen and uploads snapshots as one compressed archive when they clock out. Snapshots are stored
+      in ImageKit when it is configured.</p>
     <label class="checkbox">
       <input type="checkbox" [checked]="captureEnabled()" (change)="captureEnabled.set($any($event.target).checked)">
       Require screen capture

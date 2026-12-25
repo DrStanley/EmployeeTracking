@@ -40,6 +40,8 @@ namespace EmployeeTracking.Infrastructure.BackgroundJobs
         private async Task<bool> ProcessOneAsync(CancellationToken ct)
         {
             using var scope = _scopeFactory.CreateScope();
+            var tenant = scope.ServiceProvider.GetRequiredService<ITenantContext>();
+            using var bypass = tenant.BeginBypass();
             var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
             var analyzer = scope.ServiceProvider.GetRequiredService<IScreenAiAnalyzer>();
             var job = await uow.ScreenCapture.ClaimNextAsync(DateTimeOffset.UtcNow.AddMinutes(-15), ct);
@@ -65,6 +67,7 @@ namespace EmployeeTracking.Infrastructure.BackgroundJobs
                     job.EndedAt,
                     frames.Count,
                     findings);
+                review.AssignCompany(job.CompanyId != Guid.Empty ? job.CompanyId : employee.CompanyId);
 
                 await uow.ScreenCapture.AddReviewAsync(review, ct);
                 await uow.ScreenCapture.RemoveFramesAsync(frames, ct);

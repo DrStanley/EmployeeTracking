@@ -10,6 +10,7 @@ function storePath() {
 function defaults() {
   return {
     deviceId: `electron-${crypto.randomUUID()}`,
+    deviceSecret: null,
     accessToken: null,
     refreshToken: null,
     accessTokenExpiresAt: null,

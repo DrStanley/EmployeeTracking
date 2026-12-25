@@ -15,6 +15,8 @@ namespace EmployeeTracking.Tests.Unit.Application
         private readonly Mock<IUnitOfWork> _uow;
         private readonly Mock<ITimeEntryFactory> _factory;
         private readonly Mock<IAutoClockOutService> _autoClockOut;
+        private readonly Mock<IAgentAttestationService> _attestation;
+        private readonly Mock<IAgentWatchdogService> _watchdog;
         private readonly ClockInCommandHandler _handler;
 
         private static readonly Guid EmployeeId = Guid.NewGuid();
@@ -26,7 +28,16 @@ namespace EmployeeTracking.Tests.Unit.Application
             _autoClockOut = new Mock<IAutoClockOutService>();
             _autoClockOut.Setup(a => a.CloseIfDueAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync((TimeEntry?)null);
-            _handler = new ClockInCommandHandler(_uow.Object, _factory.Object, _autoClockOut.Object);
+            _attestation = new Mock<IAgentAttestationService>();
+            _watchdog = new Mock<IAgentWatchdogService>();
+            _attestation.Setup(a => a.VerifyClockInAsync(
+                    It.IsAny<Guid>(), It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<string?>(),
+                    It.IsAny<string?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<CancellationToken>()))
+                .Returns(Task.CompletedTask);
+            _watchdog.Setup(w => w.CloseIfMissingAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(false);
+            _handler = new ClockInCommandHandler(
+                _uow.Object, _factory.Object, _autoClockOut.Object, _attestation.Object, _watchdog.Object);
         }
 
         private static Employee BuildActiveEmployee()
@@ -39,7 +50,7 @@ namespace EmployeeTracking.Tests.Unit.Application
         }
 
         private ClockInCommand BuildCommand() =>
-            new(EmployeeId, TimeEntrySource.WebApp, null, null, null);
+            new(EmployeeId, TimeEntrySource.WebApp, null, null, "electron-test", Guid.NewGuid(), "nonce", "sig", DateTimeOffset.UtcNow);
 
         [Fact]
         public async Task Handle_WithValidEmployee_ShouldReturnClockInResponse()
@@ -153,6 +164,23 @@ namespace EmployeeTracking.Tests.Unit.Application
             await _handler.Handle(BuildCommand(), default);
 
             _uow.Verify(u => u.SaveChangesAsync(default), Times.Once);
+        }
+
+        [Fact]
+        public async Task Handle_WhenDesktopAgentProofIsMissing_ShouldThrowDomainException()
+        {
+            var employee = BuildActiveEmployee();
+            _uow.Setup(u => u.Employees.GetByIdAsync(It.IsAny<Guid>(), default))
+                .ReturnsAsync(employee);
+            _attestation.Setup(a => a.VerifyClockInAsync(
+                    It.IsAny<Guid>(), It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<string?>(),
+                    It.IsAny<string?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new DomainException("Clock in requires the EmpTrack desktop agent to be running on this computer."));
+
+            var act = async () => await _handler.Handle(BuildCommand(), default);
+
+            await act.Should().ThrowAsync<DomainException>()
+                .WithMessage("*desktop agent*");
         }
     }
 }

@@ -14,12 +14,21 @@ namespace EmployeeTracking.Infrastructure.Handlers
         private readonly IUnitOfWork _uow;
         private readonly ITimeEntryFactory _factory;
         private readonly IAutoClockOutService _autoClockOut;
+        private readonly IAgentWatchdogService _watchdog;
+        private readonly IAgentAttestationService _attestation;
 
-        public BreakEndCommandHandler(IUnitOfWork uow, ITimeEntryFactory factory, IAutoClockOutService autoClockOut)
+        public BreakEndCommandHandler(
+            IUnitOfWork uow,
+            ITimeEntryFactory factory,
+            IAutoClockOutService autoClockOut,
+            IAgentWatchdogService watchdog,
+            IAgentAttestationService attestation)
         {
             _uow = uow;
             _factory = factory;
             _autoClockOut = autoClockOut;
+            _watchdog = watchdog;
+            _attestation = attestation;
         }
 
         public async Task<BreakEndResponse> Handle(
@@ -27,6 +36,10 @@ namespace EmployeeTracking.Infrastructure.Handlers
         {
             if (await _autoClockOut.CloseIfDueAsync(request.EmployeeId, ct) is not null)
                 throw new DomainException("You were clocked out automatically at the 9 hour limit.");
+            if (await _watchdog.CloseIfMissingAsync(request.EmployeeId, ct))
+                throw new DomainException("You were clocked out automatically because EmpTrack Desktop stopped running.");
+            if (!await _attestation.HasRecentAgentAsync(request.EmployeeId, ct))
+                throw new DomainException("EmpTrack Desktop must be running to end a break.");
 
             var entries = await _uow.TimeEntries
                 .GetByEmployeeAsync(request.EmployeeId, ct);

@@ -10,6 +10,10 @@ namespace EmployeeTracking.Application.Commands.ClockIn
         TimeEntrySource Source,
         double? Latitude,
         double? Longitude,
-        string? DeviceId
+        string? DeviceId,
+        Guid? ChallengeId = null,
+        string? Nonce = null,
+        string? Signature = null,
+        DateTimeOffset? SignedAt = null
     ) : IRequest<ClockInResponse>;  
 }

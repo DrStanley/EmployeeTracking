@@ -42,6 +42,7 @@ class Tracker {
     this.timers = [];
     this.reviewStartedAt = null;
     this.captures = [];
+    this.presenceTimer = null;
   }
 
   snapshot() {
@@ -112,10 +113,61 @@ class Tracker {
       }
     });
     if (this.canTrack()) {
+      await this.registerDevice();
       await this.loadCaptureConfig();
       await this.syncClockStatus(false);
+      await this.sendHeartbeat();
+      this.startPresence();
     }
     await this.flushQueue();
+  }
+
+  async registerDevice() {
+    const saved = store.read();
+    this.device = system.deviceInfo(saved.deviceId);
+    await api.registerDevice(this.device);
+  }
+
+  localStatus() {
+    const saved = store.read();
+    return {
+      running: true,
+      signedIn: !!(saved.accessToken || saved.refreshToken),
+      email: saved.user?.email || null,
+      employeeId: saved.user?.employeeId || null,
+      deviceId: saved.deviceId,
+      registered: !!saved.deviceSecret,
+      clockStatus: this.clockStatus,
+      canTrack: this.canTrack()
+    };
+  }
+
+  async attest(body) {
+    if (!this.canTrack()) throw new Error('Sign in to EmpTrack Desktop with an employee or manager account.');
+    if (!store.read().deviceSecret) await this.registerDevice();
+    const employeeId = store.read().user?.employeeId;
+    if (body.employeeId && employeeId && String(body.employeeId).toLowerCase() !== String(employeeId).toLowerCase()) {
+      throw new Error('EmpTrack Desktop is signed in as a different account.');
+    }
+    if (!body.challengeId || !body.nonce) throw new Error('A clock-in challenge is required.');
+    return api.attestChallenge(body);
+  }
+
+  startPresence() {
+    if (this.presenceTimer) return;
+    this.presenceTimer = setInterval(() => {
+      void this.sendHeartbeat().catch(err => {
+        this.error = err.message;
+        this.emit();
+      });
+    }, 20000);
+  }
+
+  stopPresence() {
+    if (this.presenceTimer) {
+      clearInterval(this.presenceTimer);
+      this.presenceTimer = null;
+    }
   }
 
   async login(email, password) {
@@ -149,6 +201,7 @@ class Tracker {
   }
 
   async logout() {
+    this.stopPresence();
     await this.stopTracking(false);
     const refreshToken = store.read().refreshToken;
     if (refreshToken) await api.logout(refreshToken);
@@ -207,7 +260,8 @@ class Tracker {
       if (!this.canTrack()) throw new Error('This account cannot clock in. Use an employee or manager account.');
       if (store.read().user?.accountStatus === 'Suspended') throw new Error('Your account is suspended.');
       await this.loadCaptureConfig();
-      const result = await api.clockIn(store.read().deviceId);
+      if (!store.read().deviceSecret) await this.registerDevice();
+      const result = await api.clockIn();
       this.clockStatus = 'clocked-in';
       this.clockedInAt = result.timestamp;
       this.expectedClockOutAt = result.expectedClockOutAt || null;
@@ -280,6 +334,7 @@ class Tracker {
     this.timers.push(setInterval(() => void this.sampleApp(), this.config.appSampleSeconds * 1000));
     this.timers.push(setInterval(() => void this.flushAppSession(true), this.config.appFlushSeconds * 1000));
     this.timers.push(setInterval(() => void this.pollStatus(), this.config.statusPollSeconds * 1000));
+    this.startPresence();
     if (this.captureEnabled) {
       this.timers.push(setInterval(() => void this.captureNow(), this.captureInterval * 60 * 1000));
     }
@@ -413,14 +468,15 @@ class Tracker {
   }
 
   async sendHeartbeat() {
-    if (!this.canTrack() || this.clockStatus === 'clocked-out') return;
+    if (!this.canTrack()) return;
+    if (!store.read().deviceSecret) await this.registerDevice();
     const saved = store.read();
     await api.heartbeat({
       deviceId: saved.deviceId,
       hostname: this.device?.hostname,
       platform: this.device?.platform,
-      currentApp: this.currentApp,
-      idle: this.idle
+      currentApp: this.clockStatus === 'clocked-out' ? null : this.currentApp,
+      idle: this.clockStatus === 'clocked-out' ? false : this.idle
     });
   }
 

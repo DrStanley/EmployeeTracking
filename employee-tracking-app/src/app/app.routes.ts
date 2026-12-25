@@ -1,5 +1,7 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Routes, Router } from '@angular/router';
 import { activeAccountGuard, authGuard, suspendedAccountGuard } from './core/auth/auth.guard';
+import { AuthStore } from './core/auth/auth.store';
 import { roleGuard } from './core/auth/role.guard';
 
 export const routes: Routes = [
@@ -36,7 +38,17 @@ export const routes: Routes = [
     children: [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
       {
+        path: 'companies',
+        canActivate: [roleGuard(['SuperAdmin'])],
+        loadComponent: () => import('./features/super-admin/companies/companies.component').then(m => m.CompaniesComponent)
+      },
+      {
         path: 'dashboard',
+        canActivate: [() => {
+          const store = inject(AuthStore);
+          const router = inject(Router);
+          return store.isSuperAdmin() ? router.createUrlTree(['/companies']) : true;
+        }],
         loadComponent: () => import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent)
       },
       {

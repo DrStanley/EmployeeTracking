@@ -22,8 +22,17 @@
       <p class="text-muted text-sm capture-note">Expected clock-out {{ expectedClockOut() | date:'h:mm a' }}. A day is limited to 9 hours.</p>
       }
 
-      @if (captureEnabled() && status() === 'clocked-out') {
-      <p class="text-muted text-sm capture-note">Clock in shares your entire screen. A window or browser tab is rejected.</p>
+      @if (status() === 'clocked-out') {
+      <p class="text-muted text-sm capture-note">
+        @if (agentReady()) {
+          EmpTrack Desktop is running on this computer. Clock in will use that agent for screen and app tracking.
+        } @else {
+          {{ agentMessage() }}
+        }
+      </p>
+      }
+      @if (status() !== 'clocked-out' && !agentReady()) {
+      <div class="error-banner">EmpTrack Desktop stopped reporting. Keep it running, or you will be clocked out automatically.</div>
       }
       @if (session.active() || session.frameCount() > 0) {
       <p class="text-muted text-sm capture-note">
@@ -42,7 +51,7 @@
 
       <div class="actions">
         @if (status() === 'clocked-out') {
-        <button class="btn btn-primary btn-lg btn-full" [disabled]="loading()" (click)="clockIn()">
+        <button class="btn btn-primary btn-lg btn-full" [disabled]="loading() || !agentReady()" (click)="clockIn()">
           <mat-icon>login</mat-icon> Clock In
         </button>
         }
@@ -70,12 +79,6 @@
           <input type="checkbox" [checked]="includeLocation()" (change)="toggleLocation()">
           <span>Include location</span>
         </label>
-
-        <select class="source-select" [value]="source()" (change)="source.set(+$any($event.target).value)">
-          @for (s of sources; track s.value) {
-          <option [value]="s.value">{{ s.label }}</option>
-          }
-        </select>
       </div>
     </div>
     <div class="card" style="margin-top: 24px;">

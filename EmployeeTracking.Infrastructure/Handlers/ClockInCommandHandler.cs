@@ -16,12 +16,21 @@ namespace EmployeeTracking.Infrastructure.Handlers
         private readonly IUnitOfWork _uow;
         private readonly ITimeEntryFactory _factory;
         private readonly IAutoClockOutService _autoClockOut;
+        private readonly IAgentAttestationService _attestation;
+        private readonly IAgentWatchdogService _watchdog;
 
-        public ClockInCommandHandler(IUnitOfWork uow, ITimeEntryFactory factory, IAutoClockOutService autoClockOut)
+        public ClockInCommandHandler(
+            IUnitOfWork uow,
+            ITimeEntryFactory factory,
+            IAutoClockOutService autoClockOut,
+            IAgentAttestationService attestation,
+            IAgentWatchdogService watchdog)
         {
             _uow = uow;
             _factory = factory;
             _autoClockOut = autoClockOut;
+            _attestation = attestation;
+            _watchdog = watchdog;
         }
 
         public async Task<ClockInResponse> Handle(
@@ -35,6 +44,16 @@ namespace EmployeeTracking.Infrastructure.Handlers
                 throw new DomainException("Inactive employees cannot clock in.");
 
             await _autoClockOut.CloseIfDueAsync(request.EmployeeId, ct);
+            await _watchdog.CloseIfMissingAsync(request.EmployeeId, ct);
+
+            await _attestation.VerifyClockInAsync(
+                request.EmployeeId,
+                request.DeviceId,
+                request.ChallengeId,
+                request.Nonce,
+                request.Signature,
+                request.SignedAt,
+                ct);
 
             // 2. Prevent double punch
             var hasOpenPunch = await _uow.TimeEntries
@@ -55,6 +74,8 @@ namespace EmployeeTracking.Infrastructure.Handlers
                     null);
             }
 
+            var source = Domain.Enums.TimeEntrySource.WebApp;
+
             // 4. Create the time entry
             var now = DateTimeOffset.UtcNow;
             var dayStart = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
@@ -66,7 +87,7 @@ namespace EmployeeTracking.Infrastructure.Handlers
 
             var entry = _factory.CreateClockIn(
                 request.EmployeeId,
-                request.Source,
+                source,
                 now,
                 location);
             entry.SetExpectedClockOut(DailyClockLimit.ExpectedOut(now, completed));
