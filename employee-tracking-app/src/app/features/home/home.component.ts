@@ -26,7 +26,7 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
       image: 'assets/home/clock-in.jpg',
       imageAlt: 'Employee clocking in at a desk with a laptop and monitor',
       text: 'Start the day, take a break, and see your hours without chasing a spreadsheet.',
-      items: ['Create an account as an employee', 'Share your entire screen to clock in', 'Clock in and take breaks', 'See this week’s hours', 'Request time off']
+      items: ['Get added by a company admin', 'Share your entire screen to clock in', 'Clock in and take breaks', 'See this week’s hours', 'Request time off']
     },
     {
       icon: 'groups',
@@ -51,8 +51,8 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
   readonly steps = [
     {
       number: '01',
-      title: 'Create an account',
-      text: 'Employees register themselves. Admins add people, assign manager access, and set the policies the team follows.',
+      title: 'Get added by an admin',
+      text: 'A company admin adds people, assigns manager access, and sets the policies the team follows.',
       image: 'assets/home/team-collab.jpg',
       imageAlt: 'Team gathering around a tablet in a bright office'
     },

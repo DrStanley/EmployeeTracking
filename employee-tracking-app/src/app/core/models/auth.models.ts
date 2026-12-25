@@ -6,6 +6,7 @@ export interface AuthResponse {
   roles: string[];
   accessTokenExpiresAt: string;
   accountStatus: 'Active' | 'Suspended' | 'Deleted';
+  suspendedUntil?: string | null;
 }
 
 export interface LoginRequest {
@@ -47,6 +48,7 @@ export interface AuthState {
   isLoading: boolean;
   error: string | null;
   accountStatus: 'Active' | 'Suspended' | 'Deleted';
+  suspendedUntil: string | null;
 }
 
 export interface DecodedToken {

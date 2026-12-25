@@ -7,6 +7,7 @@ namespace EmployeeTracking.Application.DTOs
         string FullName,
         IList<string> Roles,
         DateTime AccessTokenExpiresAt,
-        string AccountStatus
+        string AccountStatus,
+        DateTimeOffset? SuspendedUntil = null
     );
 }

@@ -19,7 +19,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
 
       const message = apiErrorMessage(error, '');
       if (error.status === 403 && message.toLowerCase().includes('suspended')) {
-        store.setAccountStatus('Suspended');
+        store.setAccountStatus('Suspended', store.suspendedUntil());
         router.navigate(['/account-suspended']);
         return throwError(() => error);
       }

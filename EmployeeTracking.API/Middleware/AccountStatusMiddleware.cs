@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using EmployeeTracking.Application.Interfaces;
 using EmployeeTracking.Domain.Enums;
 using EmployeeTracking.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -11,7 +12,10 @@ namespace EmployeeTracking.API.Middleware
 
         public AccountStatusMiddleware(RequestDelegate next) => _next = next;
 
-        public async Task InvokeAsync(HttpContext ctx, UserManager<ApplicationUser> users)
+        public async Task InvokeAsync(
+            HttpContext ctx,
+            UserManager<ApplicationUser> users,
+            IUnitOfWork uow)
         {
             if (ctx.User.Identity?.IsAuthenticated == true && !IsLogout(ctx.Request))
             {
@@ -23,7 +27,19 @@ namespace EmployeeTracking.API.Middleware
                     return;
                 }
 
-                if (user.AccountStatus == AccountStatus.Suspended)
+                var employee = user.EmployeeId != Guid.Empty
+                    ? await uow.Employees.GetByIdAsync(user.EmployeeId, ctx.RequestAborted)
+                    : await uow.Employees.GetByEmailAsync(user.Email ?? "", ctx.RequestAborted);
+                var status = await AccountSuspension.ResolveLiveAsync(
+                    user, employee, users, uow, ctx.RequestAborted);
+
+                if (status == AccountStatus.Deleted)
+                {
+                    await Write(ctx, StatusCodes.Status401Unauthorized, "Unauthorized", AccountStatusMessages.Deleted);
+                    return;
+                }
+
+                if (status == AccountStatus.Suspended)
                 {
                     await Write(ctx, StatusCodes.Status403Forbidden, "Account suspended", AccountStatusMessages.Suspended);
                     return;

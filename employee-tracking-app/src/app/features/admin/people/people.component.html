@@ -2,7 +2,7 @@
   <div class="flex justify-between items-center" style="margin-bottom: 24px;">
     <div>
       <h1>People</h1>
-      <p class="text-secondary">Sign-up creates an employee. Suspend keeps sign-in open but blocks every action. Delete keeps the record, blocks sign-in, and reserves the email.</p>
+      <p class="text-secondary">Only a company admin can add, suspend, or delete people. Suspend lasts for the period you choose, then the account becomes active again. Delete keeps the record, blocks sign-in, and reserves the email.</p>
     </div>
     <button class="btn btn-primary" (click)="openCreate()">
       <mat-icon>person_add</mat-icon> Add person
@@ -16,7 +16,7 @@
   @if (loading()) {
     <app-loading-skeleton type="card"></app-loading-skeleton>
   } @else if (people().length === 0) {
-    <app-empty-state icon="group" title="No accounts yet" message="People appear here after they register, or after you add them."></app-empty-state>
+    <app-empty-state icon="group" title="No accounts yet" message="Add people here. They cannot create their own company accounts."></app-empty-state>
   } @else {
     <div class="card table-wrap">
       <table class="lines-table">
@@ -62,6 +62,9 @@
                     <option value="Suspended">Suspended</option>
                     <option value="Deleted">Deleted</option>
                   </select>
+                  @if (suspendedLabel(person)) {
+                    <div class="suspend-until">{{ suspendedLabel(person) }}</div>
+                  }
                 }
               </td>
             </tr>
@@ -118,6 +121,29 @@
             </select>
           </div>
           <button type="submit" class="btn btn-primary btn-full">Add person</button>
+        </form>
+      </div>
+    </div>
+  }
+
+  @if (suspendTarget(); as person) {
+    <div class="overlay" (click)="cancelSuspend()">
+      <div class="slide-panel" (click)="$event.stopPropagation()">
+        <div class="panel-head">
+          <h3>Suspend {{ person.fullName || person.email }}</h3>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="cancelSuspend()"><mat-icon>close</mat-icon></button>
+        </div>
+        <form [formGroup]="suspendForm" (ngSubmit)="confirmSuspend()" class="panel-form">
+          <p class="text-secondary">They can still sign in, but they cannot use the app until the suspension ends.</p>
+          <div class="field">
+            <label>Days</label>
+            <input type="number" min="1" max="365" formControlName="days" class="input">
+          </div>
+          <div class="field">
+            <label>Or end at</label>
+            <input type="datetime-local" formControlName="customUntil" class="input">
+          </div>
+          <button type="submit" class="btn btn-primary btn-full">Suspend</button>
         </form>
       </div>
     </div>

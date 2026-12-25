@@ -378,8 +378,35 @@ static async Task SeedTenantDataAsync(WebApplication app)
     }
 
     var demoId = Company.DemoId;
+    var tenancyStarted = new DateTimeOffset(2026, 12, 25, 5, 59, 37, TimeSpan.Zero);
+    await db.Database.ExecuteSqlInterpolatedAsync(
+        $"UPDATE Employees SET CompanyId = {demoId} WHERE CreatedAt < {tenancyStarted} AND CompanyId <> {demoId}");
     await db.Database.ExecuteSqlInterpolatedAsync(
         $"UPDATE AspNetUsers SET CompanyId = {demoId} WHERE CompanyId IS NULL AND Id NOT IN (SELECT ur.UserId FROM AspNetUserRoles ur INNER JOIN AspNetRoles r ON r.Id = ur.RoleId WHERE r.Name = {"SuperAdmin"})");
+    await db.Database.ExecuteSqlInterpolatedAsync($@"
+UPDATE u SET u.CompanyId = {demoId}
+FROM AspNetUsers u
+INNER JOIN Employees e ON e.Id = u.EmployeeId
+WHERE e.CreatedAt < {tenancyStarted}
+AND u.Id NOT IN (SELECT ur.UserId FROM AspNetUserRoles ur INNER JOIN AspNetRoles r ON r.Id = ur.RoleId WHERE r.Name = {"SuperAdmin"})");
+    await db.Database.ExecuteSqlInterpolatedAsync($@"
+UPDATE u SET u.CompanyId = e.CompanyId
+FROM AspNetUsers u
+INNER JOIN Employees e ON e.Id = u.EmployeeId
+WHERE e.CompanyId <> '00000000-0000-0000-0000-000000000000'
+AND (u.CompanyId IS NULL OR u.CompanyId <> e.CompanyId)
+AND u.Id NOT IN (SELECT ur.UserId FROM AspNetUserRoles ur INNER JOIN AspNetRoles r ON r.Id = ur.RoleId WHERE r.Name = {"SuperAdmin"})");
+
+    foreach (var table in new[]
+    {
+        "AgentClockChallenges", "AgentPresences", "AppUsageSessions", "BreakEntries", "Notifications",
+        "PayrollReports", "PTOBalances", "PTORequests", "ScreenAnalysisJobs", "ScreenCaptureFrames",
+        "ScreenReviews", "TimeEntries", "Timesheets"
+    })
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            $"UPDATE t SET t.CompanyId = '{demoId}' FROM [{table}] t INNER JOIN Employees e ON e.Id = t.EmployeeId WHERE e.CreatedAt < '2026-12-25T05:59:37+00:00' AND t.CompanyId <> '{demoId}'");
+    }
 
     foreach (var table in new[]
     {

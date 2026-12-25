@@ -55,6 +55,7 @@ export interface PersonAccount {
   role: string;
   isAdmin: boolean;
   accountStatus: 'Active' | 'Suspended' | 'Deleted' | string;
+  suspendedUntil?: string | null;
 }
 
 export interface AddPersonRequest {

@@ -237,7 +237,7 @@ namespace EmployeeTracking.API.Controllers
         [HttpPut("people/{userId}/status")]
         public async Task<IActionResult> SetPersonStatus(
             string userId, [FromBody] SetPersonStatusRequest request, CancellationToken ct)
-            => Ok(await _mediator.Send(new SetPersonStatusCommand(userId, request.AccountStatus), ct));
+            => Ok(await _mediator.Send(new SetPersonStatusCommand(userId, request.AccountStatus, request.SuspendedUntil), ct));
 
         [HttpPost("people")]
         public async Task<IActionResult> AddPerson(

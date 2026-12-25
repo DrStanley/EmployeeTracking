@@ -14,7 +14,8 @@ const AUTH_STATE: AuthState = {
   refreshToken: null,
   isLoading: false,
   error: null,
-  accountStatus: 'Active'
+  accountStatus: 'Active',
+  suspendedUntil: null
 };
 
 export const AuthStore = signalStore(
@@ -77,10 +78,13 @@ export const AuthStore = signalStore(
       patchState(store, { error, isLoading: false });
     },
 
-    setAccountStatus(accountStatus: string): void {
+    setAccountStatus(accountStatus: string, suspendedUntil?: string | null): void {
       const status = accountStatus === 'Suspended' || accountStatus === 'Deleted' ? accountStatus : 'Active';
+      const until = status === 'Suspended' ? (suspendedUntil ?? null) : null;
       localStorage.setItem('accountStatus', status);
-      patchState(store, { accountStatus: status });
+      if (until) localStorage.setItem('suspendedUntil', until);
+      else localStorage.removeItem('suspendedUntil');
+      patchState(store, { accountStatus: status, suspendedUntil: until });
     },
 
     updateAccessToken(accessToken: string): void {
@@ -98,10 +102,12 @@ export const AuthStore = signalStore(
       localStorage.removeItem('accessToken');
       localStorage.removeItem('displayName');
       localStorage.removeItem('accountStatus');
+      localStorage.removeItem('suspendedUntil');
       localStorage.removeItem('refreshToken');
       sessionStorage.removeItem('accessToken');
       sessionStorage.removeItem('displayName');
       sessionStorage.removeItem('accountStatus');
+      sessionStorage.removeItem('suspendedUntil');
       patchState(store, { ...AUTH_STATE });
     },
 
@@ -120,9 +126,12 @@ export const AuthStore = signalStore(
 
       const saved = localStorage.getItem('accountStatus') || sessionStorage.getItem('accountStatus');
       const accountStatus = saved === 'Suspended' || saved === 'Deleted' ? saved : 'Active';
+      const suspendedUntil = accountStatus === 'Suspended'
+        ? (localStorage.getItem('suspendedUntil') || sessionStorage.getItem('suspendedUntil'))
+        : null;
 
       if (!accessToken) {
-        patchState(store, { refreshToken, accountStatus });
+        patchState(store, { refreshToken, accountStatus, suspendedUntil });
         return;
       }
 
@@ -134,7 +143,7 @@ export const AuthStore = signalStore(
         if (name) user.fullName = name;
         localStorage.setItem('accessToken', accessToken);
         localStorage.setItem('refreshToken', refreshToken);
-        patchState(store, { user, accessToken, refreshToken, accountStatus });
+        patchState(store, { user, accessToken, refreshToken, accountStatus, suspendedUntil });
       } catch {
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');

@@ -10,6 +10,7 @@ namespace EmployeeTracking.Tests
 
         public Guid? CompanyId { get; set; }
         public bool IsSuperAdmin { get; set; }
+        public bool IsCompanyAdmin { get; set; }
         public bool BypassFilters => _bypass > 0;
 
         Guid? ITenantContext.CompanyId => _overrideCompanyId ?? CompanyId;

@@ -4,6 +4,7 @@ namespace EmployeeTracking.Application.Interfaces
     {
         Guid? CompanyId { get; }
         bool IsSuperAdmin { get; }
+        bool IsCompanyAdmin { get; }
         bool BypassFilters { get; }
         IDisposable BeginBypass();
         IDisposable UseCompany(Guid companyId);

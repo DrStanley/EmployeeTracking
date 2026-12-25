@@ -19,11 +19,9 @@ namespace EmployeeTracking.API.Controllers
 
         public AuthController(IMediator mediator) => _mediator = mediator;
 
-        /// <summary>Register a new user account.</summary>
+        /// <summary>Public registration is closed. Company admins add people.</summary>
         [HttpPost("register")]
-        [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
-        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
         public async Task<IActionResult> Register(
             [FromBody] RegisterCommand command, CancellationToken ct)
             => Ok(await _mediator.Send(command, ct));
