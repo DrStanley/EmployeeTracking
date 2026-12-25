@@ -1,0 +1,13 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<DataComparison>
+  <Version>10</Version>
+  <ConnectionProperties1>
+    <ConnectionString>Data Source=(localdb)\MSSQLLocalDB;Initial Catalog=EmployeeTrackingDb;Integrated Security=True;Persist Security Info=False;Pooling=False;Multiple Active Result Sets=False;Connect Timeout=30;Encrypt=True;Trust Server Certificate=False;Command Timeout=0</ConnectionString>
+    <FullDisplayName>(localdb)\MSSQLLocalDB.EmployeeTrackingDb (CHUKWUJEKWU-OZO\COZOEZI)</FullDisplayName>
+  </ConnectionProperties1>
+  <ConnectionProperties2>
+    <ConnectionString>Data Source=db88594.public.databaseasp.net;Initial Catalog=db88594;Persist Security Info=True;User ID=db88594;Pooling=False;Multiple Active Result Sets=False;Connect Timeout=30;Encrypt=True;Trust Server Certificate=True;Command Timeout=0</ConnectionString>
+    <FullDisplayName>db88594.public.databaseasp.net.db88594 (db88594)</FullDisplayName>
+  </ConnectionProperties2>
+  <SessionSettings>Default</SessionSettings>
+</DataComparison>
