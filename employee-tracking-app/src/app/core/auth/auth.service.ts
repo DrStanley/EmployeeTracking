@@ -41,7 +41,7 @@ export class AuthService {
       tap({
         next: res => {
           this.store.setTokens(res.accessToken, res.refreshToken, res.fullName);
-          this.store.setAccountStatus(res.accountStatus);
+          this.store.setAccountStatus(res.accountStatus, res.suspendedUntil);
           this.store.setLoading(false);
 
           this.router.navigate(res.accountStatus === 'Suspended'
@@ -68,7 +68,7 @@ export class AuthService {
       tap({
         next: (res) => {
           this.store.setTokens(res.accessToken, res.refreshToken, res.fullName);
-          this.store.setAccountStatus(res.accountStatus);
+          this.store.setAccountStatus(res.accountStatus, res.suspendedUntil);
           this.store.setLoading(false);
           this.router.navigate(res.accountStatus === 'Suspended'
             ? ['/account-suspended']
@@ -83,7 +83,7 @@ export class AuthService {
     return this.http.post<AuthResponse>(`${this.base}/refresh`, req).pipe(
       tap(res => {
         this.store.setTokens(res.accessToken, res.refreshToken, res.fullName);
-        this.store.setAccountStatus(res.accountStatus);
+        this.store.setAccountStatus(res.accountStatus, res.suspendedUntil);
       })
     );
   }

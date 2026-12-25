@@ -33,6 +33,7 @@ namespace EmployeeTracking.Infrastructure.Persistence.Configurations
                 .HasConversion<string>()
                 .HasMaxLength(20)
                 .HasDefaultValue(AccountStatus.Active);
+            builder.Property(e => e.SuspendedUntil);
             builder.Property(e => e.Gender).HasConversion<string>().HasMaxLength(20).HasDefaultValue(Gender.Unspecified);
             builder.Property(e => e.MaritalStatus).HasConversion<string>().HasMaxLength(20).HasDefaultValue(MaritalStatus.Unspecified);
             builder.Property(e => e.Phone).HasMaxLength(30);

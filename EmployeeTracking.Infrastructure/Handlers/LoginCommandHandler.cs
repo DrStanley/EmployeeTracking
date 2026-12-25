@@ -78,7 +78,7 @@ namespace EmployeeTracking.Infrastructure.Handlers
             var employee = user.EmployeeId != Guid.Empty
                 ? await _uow.Employees.GetByIdAsync(user.EmployeeId, ct)
                 : await _uow.Employees.GetByEmailAsync(user.Email!, ct);
-            var status = AccountAccess.Resolve(user.AccountStatus, employee?.AccountStatus);
+            var status = await AccountSuspension.ResolveLiveAsync(user, employee, _userManager, _uow, ct);
             if (status == AccountStatus.Deleted)
                 throw new UnauthorizedAccessException(AccountStatusMessages.Deleted);
 
@@ -95,6 +95,12 @@ namespace EmployeeTracking.Infrastructure.Handlers
             await _uow.RefreshTokens.AddAsync(refreshToken, ct);
             await _uow.SaveChangesAsync(ct);
 
+            var until = status == AccountStatus.Suspended
+                ? AccountSuspension.EffectiveUntil(
+                    user.AccountStatus, user.SuspendedUntil,
+                    employee?.AccountStatus, employee?.SuspendedUntil)
+                : null;
+
             return new AuthResponse(
                 AccessToken: accessToken,
                 RefreshToken: refreshToken.Token,
@@ -102,7 +108,8 @@ namespace EmployeeTracking.Infrastructure.Handlers
                 FullName: fullName!,
                 Roles: roles,
                 AccessTokenExpiresAt: DateTime.UtcNow.AddMinutes(15),
-                AccountStatus: status.ToString());
+                AccountStatus: status.ToString(),
+                SuspendedUntil: until);
         }
     }
 }

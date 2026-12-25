@@ -48,8 +48,8 @@ export class AdminService {
   setPersonRole(userId: string, role: string): Observable<PersonAccount> {
     return this.http.put<PersonAccount>(`${this.base}/people/${userId}/role`, { role });
   }
-  setPersonStatus(userId: string, accountStatus: string): Observable<PersonAccount> {
-    return this.http.put<PersonAccount>(`${this.base}/people/${userId}/status`, { accountStatus });
+  setPersonStatus(userId: string, accountStatus: string, suspendedUntil?: string | null): Observable<PersonAccount> {
+    return this.http.put<PersonAccount>(`${this.base}/people/${userId}/status`, { accountStatus, suspendedUntil });
   }
   addPerson(body: AddPersonRequest): Observable<PersonAccount> {
     return this.http.post<PersonAccount>(`${this.base}/people`, body);

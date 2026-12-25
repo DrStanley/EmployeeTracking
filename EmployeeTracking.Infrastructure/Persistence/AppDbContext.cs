@@ -62,6 +62,7 @@ namespace EmployeeTracking.Infrastructure.Persistence
                     .HasConversion<string>()
                     .HasMaxLength(20)
                     .HasDefaultValue(AccountStatus.Active);
+                user.Property(u => u.SuspendedUntil);
                 user.Property(u => u.CompanyId);
                 user.HasIndex(u => u.CompanyId);
                 user.HasQueryFilter(u =>

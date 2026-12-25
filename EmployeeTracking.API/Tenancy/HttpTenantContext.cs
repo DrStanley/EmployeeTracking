@@ -32,6 +32,9 @@ namespace EmployeeTracking.API.Tenancy
         public bool IsSuperAdmin
             => _http.HttpContext?.User?.IsInRole("SuperAdmin") == true;
 
+        public bool IsCompanyAdmin
+            => _http.HttpContext?.User?.IsInRole("Admin") == true && !IsSuperAdmin;
+
         public bool BypassFilters => _bypass > 0;
 
         public IDisposable BeginBypass()

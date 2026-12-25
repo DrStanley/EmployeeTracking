@@ -25,6 +25,8 @@ export class PeopleComponent implements OnInit {
   savingId = signal<string | null>(null);
   errorMsg = signal<string | null>(null);
   formError = signal<string | null>(null);
+  suspendTarget = signal<PersonAccount | null>(null);
+  suspendSelect: HTMLSelectElement | null = null;
 
   form = this.fb.nonNullable.group({
     firstName: ['', Validators.required],
@@ -34,6 +36,11 @@ export class PeopleComponent implements OnInit {
     employeeNumber: ['', Validators.required],
     jobTitle: ['', Validators.required],
     role: this.fb.nonNullable.control<'Employee' | 'Manager'>('Employee', Validators.required)
+  });
+
+  suspendForm = this.fb.nonNullable.group({
+    days: this.fb.nonNullable.control(7, [Validators.required, Validators.min(1), Validators.max(365)]),
+    customUntil: ['']
   });
 
   ngOnInit(): void { this.load(); }
@@ -66,27 +73,43 @@ export class PeopleComponent implements OnInit {
   saveStatus(person: PersonAccount, accountStatus: string, select: HTMLSelectElement): void {
     if (person.isAdmin || accountStatus === person.accountStatus) return;
     const name = person.fullName || person.email;
-    if (accountStatus === 'Suspended' && !confirm(`Suspend ${name}? They can still sign in, but they cannot use the app.`)) {
+    if (accountStatus === 'Suspended') {
+      this.suspendSelect = select;
+      this.suspendForm.reset({ days: 7, customUntil: '' });
+      this.suspendTarget.set(person);
+      return;
+    }
+    if (accountStatus === 'Deleted' && !confirm(`Delete ${name}? They cannot sign in, and this email stays reserved.`)) {
       select.value = person.accountStatus;
       return;
     }
-    if (accountStatus === 'Deleted' && !confirm(`Delete ${name}? They cannot sign in, and this email cannot be registered again.`)) {
-      select.value = person.accountStatus;
+    this.applyStatus(person, accountStatus, null, select);
+  }
+
+  cancelSuspend(): void {
+    const person = this.suspendTarget();
+    if (person && this.suspendSelect) this.suspendSelect.value = person.accountStatus;
+    this.suspendTarget.set(null);
+    this.suspendSelect = null;
+  }
+
+  confirmSuspend(): void {
+    const person = this.suspendTarget();
+    if (!person) return;
+    const until = this.suspensionEnd();
+    if (!until) {
+      this.errorMsg.set('Choose a suspension period that ends in the future.');
       return;
     }
-    this.savingId.set(person.userId);
-    this.errorMsg.set(null);
-    this.admin.setPersonStatus(person.userId, accountStatus).subscribe({
-      next: updated => {
-        this.people.update(rows => rows.map(row => row.userId === updated.userId ? updated : row));
-        this.savingId.set(null);
-      },
-      error: err => {
-        this.errorMsg.set(apiErrorMessage(err, 'Could not change that status.'));
-        this.savingId.set(null);
-        this.load();
-      }
-    });
+    this.applyStatus(person, 'Suspended', until.toISOString(), this.suspendSelect);
+    this.suspendTarget.set(null);
+    this.suspendSelect = null;
+  }
+
+  suspendedLabel(person: PersonAccount): string {
+    if (person.accountStatus !== 'Suspended') return '';
+    if (!person.suspendedUntil) return 'Suspended';
+    return `Until ${new Date(person.suspendedUntil).toLocaleString()}`;
   }
 
   saveRole(person: PersonAccount, role: string): void {
@@ -104,5 +127,38 @@ export class PeopleComponent implements OnInit {
         this.load();
       }
     });
+  }
+
+  private applyStatus(
+    person: PersonAccount,
+    accountStatus: string,
+    suspendedUntil: string | null,
+    select: HTMLSelectElement | null
+  ): void {
+    this.savingId.set(person.userId);
+    this.errorMsg.set(null);
+    this.admin.setPersonStatus(person.userId, accountStatus, suspendedUntil).subscribe({
+      next: updated => {
+        this.people.update(rows => rows.map(row => row.userId === updated.userId ? updated : row));
+        this.savingId.set(null);
+      },
+      error: err => {
+        this.errorMsg.set(apiErrorMessage(err, 'Could not change that status.'));
+        this.savingId.set(null);
+        if (select) select.value = person.accountStatus;
+        this.load();
+      }
+    });
+  }
+
+  private suspensionEnd(): Date | null {
+    const custom = this.suspendForm.controls.customUntil.value;
+    if (custom) {
+      const until = new Date(custom);
+      return until.getTime() > Date.now() ? until : null;
+    }
+    const days = Number(this.suspendForm.controls.days.value);
+    if (!Number.isFinite(days) || days < 1 || days > 365) return null;
+    return new Date(Date.now() + days * 24 * 60 * 60 * 1000);
   }
 }

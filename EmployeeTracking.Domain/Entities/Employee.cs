@@ -29,6 +29,7 @@ namespace EmployeeTracking.Domain.Entities
         public string? Country { get; private set; }
         public bool IsActive { get; private set; } = true;
         public AccountStatus AccountStatus { get; private set; } = AccountStatus.Active;
+        public DateTimeOffset? SuspendedUntil { get; private set; }
 
         public string? CreatedByUserId { get; private set; }
 
@@ -132,12 +133,14 @@ namespace EmployeeTracking.Domain.Entities
         {
             IsActive = true;
             AccountStatus = Enums.AccountStatus.Active;
+            SuspendedUntil = null;
         }
 
-        public void SetAccountStatus(Enums.AccountStatus status)
+        public void SetAccountStatus(Enums.AccountStatus status, DateTimeOffset? suspendedUntil = null)
         {
             AccountStatus = status;
             IsActive = status == Enums.AccountStatus.Active;
+            SuspendedUntil = status == Enums.AccountStatus.Suspended ? suspendedUntil : null;
         }
 
         public string FullName => $"{FirstName} {LastName}";
