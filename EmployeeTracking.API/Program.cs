@@ -300,6 +300,30 @@ app.UseAuthentication();
 app.UseMiddleware<AccountStatusMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
+const string apiRunningPage = """
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EmpTrack API</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+           font-family: Segoe UI, sans-serif; background: #111; color: #f3f4f6; }
+    p { font-size: 1.25rem; }
+  </style>
+</head>
+<body>
+  <p>EmpTrack API is running.</p>
+</body>
+</html>
+""";
+app.MapGet("/", () => Results.Content(apiRunningPage, "text/html; charset=utf-8"))
+    .AllowAnonymous()
+    .DisableRateLimiting();
+app.MapGet("/api", () => Results.Content(apiRunningPage, "text/html; charset=utf-8"))
+    .AllowAnonymous()
+    .DisableRateLimiting();
 
 // A dead database used to throw here and Azure answered with HTTP 500.30,
 // which looks the same as an app crash. Fail the check quickly, keep the API up,

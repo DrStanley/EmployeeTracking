@@ -10,4 +10,25 @@
     <FullDisplayName>db88594.public.databaseasp.net.db88594 (db88594)</FullDisplayName>
   </ConnectionProperties2>
   <SessionSettings>Default</SessionSettings>
+  <DeselectedTable>[dbo].[ApprovalActions]</DeselectedTable>
+  <DeselectedTable>[dbo].[AppUsageSessions]</DeselectedTable>
+  <DeselectedTable>[dbo].[AspNetRoleClaims]</DeselectedTable>
+  <DeselectedTable>[dbo].[AspNetUserClaims]</DeselectedTable>
+  <DeselectedTable>[dbo].[AspNetUserLogins]</DeselectedTable>
+  <DeselectedTable>[dbo].[AspNetUserTokens]</DeselectedTable>
+  <DeselectedTable>[dbo].[AuditLogs]</DeselectedTable>
+  <DeselectedTable>[dbo].[BreakEntries]</DeselectedTable>
+  <DeselectedTable>[dbo].[Holidays]</DeselectedTable>
+  <DeselectedTable>[dbo].[Notifications]</DeselectedTable>
+  <DeselectedTable>[dbo].[OvertimeRules]</DeselectedTable>
+  <DeselectedTable>[dbo].[PayrollReports]</DeselectedTable>
+  <DeselectedTable>[dbo].[PTOBalances]</DeselectedTable>
+  <DeselectedTable>[dbo].[PTORequests]</DeselectedTable>
+  <DeselectedTable>[dbo].[ScreenAnalysisJobs]</DeselectedTable>
+  <DeselectedTable>[dbo].[ScreenCaptureFrames]</DeselectedTable>
+  <DeselectedTable>[dbo].[ScreenReviews]</DeselectedTable>
+  <DeselectedTable>[dbo].[Shifts]</DeselectedTable>
+  <DeselectedTable>[dbo].[TimeEntries]</DeselectedTable>
+  <DeselectedTable>[dbo].[TimesheetLines]</DeselectedTable>
+  <DeselectedTable>[dbo].[Timesheets]</DeselectedTable>
 </DataComparison>
