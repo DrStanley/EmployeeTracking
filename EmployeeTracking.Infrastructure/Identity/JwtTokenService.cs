@@ -19,7 +19,8 @@ namespace EmployeeTracking.Infrastructure.Identity
             string email,
             string fullName,
             Guid employeeId,
-            IList<string> roles)
+            IList<string> roles,
+            Guid? companyId)
         {
             var key = new SymmetricSecurityKey(
                 Encoding.UTF8.GetBytes(_config["Jwt:Key"]!));
@@ -34,6 +35,9 @@ namespace EmployeeTracking.Infrastructure.Identity
             new("employeeId",              employeeId.ToString()),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
         };
+
+            if (companyId is Guid assigned && assigned != Guid.Empty)
+                claims.Add(new Claim("companyId", assigned.ToString()));
 
             foreach (var role in roles)
                 claims.Add(new Claim(ClaimTypes.Role, role));

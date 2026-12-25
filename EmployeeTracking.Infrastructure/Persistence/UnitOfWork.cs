@@ -8,6 +8,7 @@ namespace EmployeeTracking.Infrastructure.Persistence
     {
         private readonly AppDbContext _context;
 
+        public ICompanyRepository Companies { get; }
         public IEmployeeRepository Employees { get; }
         public ITimeEntryRepository TimeEntries { get; }
         public ITimesheetRepository Timesheets { get; }
@@ -29,6 +30,7 @@ namespace EmployeeTracking.Infrastructure.Persistence
         public UnitOfWork(AppDbContext context)
         {
             _context = context;
+            Companies = new CompanyRepository(context);
             Employees = new EmployeeRepository(context);
             TimeEntries = new TimeEntryRepository(context);
             Timesheets = new TimesheetRepository(context);

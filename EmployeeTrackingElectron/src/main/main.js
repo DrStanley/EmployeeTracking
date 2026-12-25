@@ -2,6 +2,7 @@ const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, Notification } = r
 const path = require('path');
 const { Tracker } = require('./tracker');
 const { createAppIconPng } = require('./icon');
+const { startLocalServer } = require('./local-server');
 
 let mainWindow = null;
 let tray = null;
@@ -121,6 +122,7 @@ app.whenReady().then(async () => {
   registerIpc();
   createWindow();
   createTray();
+  startLocalServer(tracker);
   await tracker.start();
 
   if (Notification.isSupported()) {
@@ -134,6 +136,7 @@ app.whenReady().then(async () => {
 app.on('second-instance', showWindow);
 app.on('before-quit', () => {
   quitting = true;
+  tracker?.stopPresence();
   tracker?.clearTimers();
 });
 app.on('window-all-closed', event => {

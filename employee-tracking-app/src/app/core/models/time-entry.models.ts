@@ -29,6 +29,16 @@ export interface ClockInRequest {
   latitude?: number;
   longitude?: number;
   deviceId?: string;
+  challengeId?: string;
+  nonce?: string;
+  signature?: string;
+  signedAt?: string;
+}
+
+export interface ClockInChallenge {
+  challengeId: string;
+  nonce: string;
+  expiresAt: string;
 }
 
 export interface ClockInResponse {

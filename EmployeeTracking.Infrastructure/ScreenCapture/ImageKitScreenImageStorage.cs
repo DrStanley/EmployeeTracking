@@ -43,6 +43,8 @@ namespace EmployeeTracking.Infrastructure.ScreenCapture
                     UseUniqueFileName = true
                 }, ct);
 
+                if (!string.IsNullOrWhiteSpace(uploaded.FileID))
+                    return uploaded.FileID;
                 if (string.IsNullOrWhiteSpace(uploaded.FilePath))
                     throw new DomainException("ImageKit did not return a storage path.");
                 return uploaded.FilePath;
@@ -60,9 +62,13 @@ namespace EmployeeTracking.Infrastructure.ScreenCapture
             if (string.IsNullOrWhiteSpace(deliveryUrl))
                 return null;
 
-            using var response = await _http.GetAsync(Sign(deliveryUrl), ct);
-            if (!response.IsSuccessStatusCode) return null;
-            return await response.Content.ReadAsByteArrayAsync(ct);
+            using var signed = await _http.GetAsync(Sign(deliveryUrl), ct);
+            if (signed.IsSuccessStatusCode)
+                return await signed.Content.ReadAsByteArrayAsync(ct);
+
+            using var unsigned = await _http.GetAsync(deliveryUrl, ct);
+            if (!unsigned.IsSuccessStatusCode) return null;
+            return await unsigned.Content.ReadAsByteArrayAsync(ct);
         }
 
         private async Task<string?> ResolveDeliveryUrl(string storageKey, CancellationToken ct)
@@ -70,6 +76,19 @@ namespace EmployeeTracking.Infrastructure.ScreenCapture
             if (storageKey.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
                 || storageKey.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                 return storageKey;
+
+            if (!storageKey.Contains('/'))
+            {
+                try
+                {
+                    var details = await _client.Files.Get(storageKey, new FileGetParams(), ct);
+                    return string.IsNullOrWhiteSpace(details.Url) ? null : details.Url;
+                }
+                catch (ImageKitException)
+                {
+                    return null;
+                }
+            }
 
             var path = storageKey.StartsWith('/') ? storageKey : "/" + storageKey;
             var mediaEndpoint = MediaUrlEndpoint();
@@ -89,24 +108,44 @@ namespace EmployeeTracking.Infrastructure.ScreenCapture
 
             try
             {
-                var assets = await _client.Assets.List(new AssetListParams
+                for (var attempt = 0; attempt < 5; attempt++)
                 {
-                    Path = folder,
-                    SearchQuery = $"name=\"{name}\"",
-                    Limit = 20
-                }, ct);
-
-                foreach (var asset in assets)
-                {
-                    if (asset.TryPickFile(out var file)
-                        && PathsEqual(file.FilePath, path)
-                        && !string.IsNullOrWhiteSpace(file.Url))
-                        return file.Url;
+                    var found = await FindListedUrl(folder, path, name, ct);
+                    if (!string.IsNullOrWhiteSpace(found))
+                        return found;
+                    await System.Threading.Tasks.Task.Delay(500, ct);
                 }
             }
             catch (ImageKitException)
             {
                 return null;
+            }
+
+            return null;
+        }
+
+        private async Task<string?> FindListedUrl(string folder, string path, string name, CancellationToken ct)
+        {
+            const int pageSize = 100;
+            for (var skip = 0; skip < 1000; skip += pageSize)
+            {
+                var assets = await _client.Assets.List(new AssetListParams
+                {
+                    Path = folder,
+                    Limit = pageSize,
+                    Skip = skip
+                }, ct);
+
+                foreach (var asset in assets)
+                {
+                    if (!asset.TryPickFile(out var file) || string.IsNullOrWhiteSpace(file.Url))
+                        continue;
+                    if (PathsEqual(file.FilePath, path) || FileNameEquals(file.FilePath, name) || FileNameEquals(file.Name, name))
+                        return file.Url;
+                }
+
+                if (assets.Count < pageSize)
+                    break;
             }
 
             return null;
@@ -150,6 +189,13 @@ namespace EmployeeTracking.Infrastructure.ScreenCapture
             var a = left.StartsWith('/') ? left : "/" + left;
             var b = right.StartsWith('/') ? right : "/" + right;
             return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool FileNameEquals(string? value, string name)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return false;
+            var fileName = value.Contains('/') ? value[(value.LastIndexOf('/') + 1)..] : value;
+            return string.Equals(fileName, name, StringComparison.OrdinalIgnoreCase);
         }
 
         private void EnsureConfigured()

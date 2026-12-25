@@ -4,6 +4,7 @@ namespace EmployeeTracking.Application.Interfaces
 {
     public interface IUnitOfWork : IDisposable
     {
+        ICompanyRepository Companies { get; }
         IEmployeeRepository Employees { get; }
         ITimeEntryRepository TimeEntries { get; }
         ITimesheetRepository Timesheets { get; }

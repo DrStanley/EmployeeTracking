@@ -42,7 +42,10 @@ namespace EmployeeTracking.Application.DTOs
         string AppName,
         DateTimeOffset StartedAt,
         DateTimeOffset EndedAt,
-        string? Source);
+        string? Source,
+        string? DeviceId = null,
+        DateTimeOffset? SignedAt = null,
+        string? Signature = null);
 
     public record RecordAppUsageResult(Guid Id, decimal Hours);
 }

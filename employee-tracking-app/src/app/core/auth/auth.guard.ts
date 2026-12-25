@@ -27,5 +27,5 @@ export const suspendedAccountGuard: CanActivateFn = () => {
   const store = inject(AuthStore);
   const router = inject(Router);
   if (store.accountStatus() === 'Suspended') return true;
-  return router.createUrlTree(['/dashboard']);
+  return router.createUrlTree([store.homePath()]);
 };

@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { ClockInRequest, ClockInResponse, ClockOutResponse, ClockStatusResponse, TimeEntry } from '../models/time-entry.models';
+import { ClockInChallenge, ClockInRequest, ClockInResponse, ClockOutResponse, ClockStatusResponse, TimeEntry } from '../models/time-entry.models';
 import { Presence, WeeklyHours, WorkedHours } from '../models/workspace.models';
 import { environment } from '../../../environments/environment';
 
@@ -10,6 +10,9 @@ export class TimeEntryService {
   private readonly http = inject(HttpClient);
   private readonly url = `${environment.apiUrl}/TimeEntry`;
 
+  clockInChallenge(): Observable<ClockInChallenge> {
+    return this.http.post<ClockInChallenge>(`${this.url}/clock-in/challenge`, {});
+  }
   clockIn(req: ClockInRequest): Observable<ClockInResponse> {
     return this.http.post<ClockInResponse>(`${this.url}/clock-in`, req);
   }

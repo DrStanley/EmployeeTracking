@@ -10,7 +10,6 @@ import { HasRoleDirective } from '../../directives/has-role.directive';
 import { MatDialog } from '@angular/material/dialog';
 import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-dialog.component';
 import { MatIconModule } from '@angular/material/icon';
-import { ActivityTrackerService } from '../../../core/services/activity-tracker.service';
 
 interface NavItem {
   label: string;
@@ -33,7 +32,6 @@ export class ShellComponent implements OnDestroy {
   readonly loading = inject(LoadingService);
   readonly router  = inject(Router);
   readonly dialog  = inject(MatDialog);
-  private readonly activityTracker = inject(ActivityTrackerService);
   isCollapsed = signal(false);
   sidebarOpen = signal(true);
   userMenuOpen = signal(false);
@@ -72,16 +70,17 @@ export class ShellComponent implements OnDestroy {
       this.mobileMoreOpen.set(false);
     });
     this.applyTheme();
-    this.activityTracker.start();
   }
 
   ngOnDestroy(): void {
-    this.activityTracker.stop();
   }
 
   visibleNavItems(): NavItem[] {
     const user = this.store.user();
     if (!user) return [];
+    if (this.store.isSuperAdmin()) {
+      return [{ label: 'Companies', icon: 'apartment', route: '/companies' }];
+    }
     return this.navItems.filter(item => {
       if (!item.roles) return true;
       return item.roles.some(r => user.roles.includes(r));
@@ -97,7 +96,8 @@ export class ShellComponent implements OnDestroy {
     const items = [
       ...this.navItems,
       ...this.adminNavItems,
-      { label: 'Profile', icon: 'person', route: '/profile' }
+      { label: 'Profile', icon: 'person', route: '/profile' },
+      { label: 'Companies', icon: 'apartment', route: '/companies' }
     ];
     const match = items
       .filter(item => path === item.route || path.startsWith(item.route + '/'))

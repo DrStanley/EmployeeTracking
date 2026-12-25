@@ -15,7 +15,7 @@ namespace EmployeeTracking.Domain.Entities
 
         public static ScreenCaptureConfig CreateDefault() => new()
         {
-            Id = DefaultId,
+            Id = Guid.NewGuid(),
             Enabled = true,
             IntervalMinutes = 5,
             ProductiveApps = "EmpTrack Desktop,EmpTrack,Excel,Word,Outlook,Visual Studio,Code,chrome"

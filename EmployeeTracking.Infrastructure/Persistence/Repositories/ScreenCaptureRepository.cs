@@ -11,7 +11,7 @@ namespace EmployeeTracking.Infrastructure.Persistence.Repositories
         public ScreenCaptureRepository(AppDbContext context) => _context = context;
 
         public Task<ScreenCaptureConfig?> GetConfigAsync(CancellationToken ct = default)
-            => _context.ScreenCaptureConfigs.FirstOrDefaultAsync(c => c.Id == ScreenCaptureConfig.DefaultId, ct);
+            => _context.ScreenCaptureConfigs.OrderBy(c => c.CreatedAt).FirstOrDefaultAsync(ct);
 
         public async Task AddConfigAsync(ScreenCaptureConfig config, CancellationToken ct = default)
             => await _context.ScreenCaptureConfigs.AddAsync(config, ct);

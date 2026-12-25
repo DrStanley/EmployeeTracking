@@ -20,7 +20,19 @@ namespace EmployeeTracking.Application.DTOs
         /// <summary>GPS longitude. Optional — include for mobile/kiosk punches.</summary>
         double? Longitude,
 
-        /// <summary>Device or kiosk identifier. Optional.</summary>
-        string? DeviceId
+        /// <summary>Desktop agent device identifier. Required for clock-in.</summary>
+        string? DeviceId,
+
+        /// <summary>Server-issued clock-in challenge id.</summary>
+        Guid? ChallengeId = null,
+
+        /// <summary>Challenge nonce signed by the desktop agent.</summary>
+        string? Nonce = null,
+
+        /// <summary>HMAC signature from the registered desktop agent.</summary>
+        string? Signature = null,
+
+        /// <summary>UTC time when the desktop agent signed the challenge.</summary>
+        DateTimeOffset? SignedAt = null
     );
 }

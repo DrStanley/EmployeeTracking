@@ -14,36 +14,67 @@ namespace EmployeeTracking.Infrastructure.Handlers
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly IJwtTokenService _jwtTokenService;
         private readonly IUnitOfWork _uow;
+        private readonly ITenantContext _tenant;
 
         public LoginCommandHandler(
             UserManager<ApplicationUser> userManager,
             SignInManager<ApplicationUser> signInManager,
             IJwtTokenService jwtTokenService,
-            IUnitOfWork uow)
+            IUnitOfWork uow,
+            ITenantContext tenant)
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _jwtTokenService = jwtTokenService;
             _uow = uow;
+            _tenant = tenant;
         }
 
         public async Task<AuthResponse> Handle(
             LoginCommand request, CancellationToken ct)
         {
-            var user = await _userManager.FindByEmailAsync(request.Email)
-                ?? throw new UnauthorizedAccessException("Invalid email or password.");
+            ApplicationUser user;
+            IList<string> roles;
+            using (_tenant.BeginBypass())
+            {
+                user = await _userManager.FindByEmailAsync(request.Email)
+                    ?? throw new UnauthorizedAccessException("Invalid email or password.");
 
-            var result = await _signInManager.CheckPasswordSignInAsync(
-                user, request.Password, lockoutOnFailure: true);
+                var result = await _signInManager.CheckPasswordSignInAsync(
+                    user, request.Password, lockoutOnFailure: true);
 
-            if (result.IsLockedOut)
-                throw new UnauthorizedAccessException(
-                    "Account is locked due to multiple failed attempts. " +
-                    "Try again in 5 minutes.");
+                if (result.IsLockedOut)
+                    throw new UnauthorizedAccessException(
+                        "Account is locked due to multiple failed attempts. " +
+                        "Try again in 5 minutes.");
 
-            if (!result.Succeeded)
-                throw new UnauthorizedAccessException("Invalid email or password.");
+                if (!result.Succeeded)
+                    throw new UnauthorizedAccessException("Invalid email or password.");
 
+                roles = await _userManager.GetRolesAsync(user);
+                if (!roles.Contains("SuperAdmin"))
+                {
+                    if (user.CompanyId is not Guid companyId)
+                        throw new UnauthorizedAccessException("This account is not assigned to a company.");
+                    var company = await _uow.Companies.GetByIdAsync(companyId, ct);
+                    if (company is null || !company.IsActive)
+                        throw new UnauthorizedAccessException("This company is not available.");
+                }
+            }
+
+            if (roles.Contains("SuperAdmin"))
+            {
+                using var bypass = _tenant.BeginBypass();
+                return await IssueAsync(user, roles, ct);
+            }
+
+            using var companyScope = _tenant.UseCompany(user.CompanyId!.Value);
+            return await IssueAsync(user, roles, ct);
+        }
+
+        private async Task<AuthResponse> IssueAsync(
+            ApplicationUser user, IList<string> roles, CancellationToken ct)
+        {
             var employee = user.EmployeeId != Guid.Empty
                 ? await _uow.Employees.GetByIdAsync(user.EmployeeId, ct)
                 : await _uow.Employees.GetByEmailAsync(user.Email!, ct);
@@ -52,14 +83,12 @@ namespace EmployeeTracking.Infrastructure.Handlers
                 throw new UnauthorizedAccessException(AccountStatusMessages.Deleted);
 
             var fullName = employee?.FullName ?? user.Email!;
-
-
-            var roles = await _userManager.GetRolesAsync(user);
             var accessToken = _jwtTokenService.GenerateAccessToken(
-                user.Id, user.Email!, fullName, user.EmployeeId, roles);
+                user.Id, user.Email!, fullName, user.EmployeeId, roles, user.CompanyId);
             var refreshToken = _jwtTokenService.GenerateRefreshToken(user.Id);
+            if (user.CompanyId is Guid companyId)
+                refreshToken.AssignCompany(companyId);
 
-            // Revoke any old refresh tokens for this user (single session)
             await _uow.RefreshTokens.RevokeAllForUserAsync(
                 user.Id, "New login", ct);
 
@@ -70,7 +99,7 @@ namespace EmployeeTracking.Infrastructure.Handlers
                 AccessToken: accessToken,
                 RefreshToken: refreshToken.Token,
                 Email: user.Email!,
-                FullName:fullName!,
+                FullName: fullName!,
                 Roles: roles,
                 AccessTokenExpiresAt: DateTime.UtcNow.AddMinutes(15),
                 AccountStatus: status.ToString());

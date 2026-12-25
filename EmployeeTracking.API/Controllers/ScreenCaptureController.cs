@@ -37,11 +37,15 @@ namespace EmployeeTracking.API.Controllers
 
             var when = DateTimeOffset.TryParse(capturedAt, out var parsed) ? parsed : DateTimeOffset.UtcNow;
             await using var content = image.OpenReadStream();
+            var proof = ReadAgentProof();
             return Ok(await _mediator.Send(new UploadScreenFrameCommand(
                 User.GetEmployeeId(),
                 when,
                 content,
-                image.ContentType ?? "image/jpeg"), ct));
+                image.ContentType ?? "image/jpeg",
+                proof.DeviceId,
+                proof.SignedAt,
+                proof.Signature), ct));
         }
 
         [HttpPost("frames/batch")]
@@ -53,7 +57,13 @@ namespace EmployeeTracking.API.Controllers
                 return BadRequest(new ProblemDetails { Title = "Validation failed", Detail = "A zip archive of screen images is required." });
 
             await using var content = archive.OpenReadStream();
-            return Ok(await _mediator.Send(new UploadScreenBatchCommand(User.GetEmployeeId(), content), ct));
+            var proof = ReadAgentProof();
+            return Ok(await _mediator.Send(new UploadScreenBatchCommand(
+                User.GetEmployeeId(),
+                content,
+                proof.DeviceId,
+                proof.SignedAt,
+                proof.Signature), ct));
         }
 
         [HttpPost("heartbeat")]
@@ -66,7 +76,9 @@ namespace EmployeeTracking.API.Controllers
                 request.Hostname,
                 request.Platform,
                 request.CurrentApp,
-                request.Idle), ct);
+                request.Idle,
+                request.SignedAt,
+                request.Signature), ct);
             return NoContent();
         }
 
@@ -74,10 +86,16 @@ namespace EmployeeTracking.API.Controllers
         [Authorize(Roles = "Employee,Manager")]
         public async Task<IActionResult> Complete(
             [FromBody] CompleteScreenReviewRequest request, CancellationToken ct)
-            => Ok(await _mediator.Send(new CompleteScreenReviewCommand(
+        {
+            var proof = ReadAgentProof();
+            return Ok(await _mediator.Send(new CompleteScreenReviewCommand(
                 User.GetEmployeeId(),
                 request.StartedAt,
-                request.EndedAt), ct));
+                request.EndedAt,
+                proof.DeviceId,
+                proof.SignedAt,
+                proof.Signature), ct));
+        }
 
         [HttpGet("reviews")]
         public async Task<IActionResult> Reviews(CancellationToken ct)
@@ -85,5 +103,16 @@ namespace EmployeeTracking.API.Controllers
                 User.GetEmployeeId(),
                 User.IsInRole("Admin"),
                 User.IsInRole("Manager")), ct));
+
+        private (string? DeviceId, DateTimeOffset? SignedAt, string? Signature) ReadAgentProof()
+        {
+            var deviceId = Request.Headers["X-EmpTrack-Device-Id"].FirstOrDefault();
+            var signature = Request.Headers["X-EmpTrack-Signature"].FirstOrDefault();
+            DateTimeOffset? signedAt = DateTimeOffset.TryParse(
+                Request.Headers["X-EmpTrack-Signed-At"].FirstOrDefault(), out var parsed)
+                ? parsed
+                : null;
+            return (deviceId, signedAt, signature);
+        }
     }
 }

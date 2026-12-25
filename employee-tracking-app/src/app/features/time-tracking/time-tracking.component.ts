@@ -8,6 +8,7 @@ import { ClockStatus, TimeEntrySource } from '../../core/models/time-entry.model
 import { AuthStore } from '../../core/auth/auth.store';
 import { ScreenService } from '../../core/services/screen.service';
 import { ScreenSessionService } from '../../core/screen/screen-session.service';
+import { LocalAgentService, LocalAgentStatus } from '../../core/services/local-agent.service';
 
 const STORAGE_KEYS = {
   status: 'et_clockStatus',
@@ -27,6 +28,7 @@ export class TimeTrackingComponent implements OnInit, OnDestroy {
   private readonly timeEntryService = inject(TimeEntryService);
   private readonly screenApi = inject(ScreenService);
   private readonly screenSession = inject(ScreenSessionService);
+  private readonly localAgent = inject(LocalAgentService);
   private readonly auth = inject(AuthStore);
   private tickSub?: Subscription;
 
@@ -42,13 +44,13 @@ export class TimeTrackingComponent implements OnInit, OnDestroy {
   notice = signal<string | null>(null);
   captureEnabled = signal(true);
   captureInterval = signal(5);
+  agentStatus = signal<LocalAgentStatus | null>(null);
+  agentReady = signal(false);
   private configLoaded: Promise<void> = Promise.resolve();
   todayEntries = signal<any[]>([]);
 
   sources = [
-    { value: TimeEntrySource.WebApp, label: 'Web App' },
-    { value: TimeEntrySource.MobileApp, label: 'Mobile App' },
-    { value: TimeEntrySource.Kiosk, label: 'Kiosk' }
+    { value: TimeEntrySource.WebApp, label: 'Web App' }
   ];
 
   duration = computed(() => {
@@ -79,10 +81,22 @@ export class TimeTrackingComponent implements OnInit, OnDestroy {
     });
     this.loadTodayEntries();
     this.refreshStatus(false);
+    void this.refreshAgent();
     this.statusSub = interval(30000).subscribe(() => this.refreshStatus(true));
+    this.agentSub = interval(5000).subscribe(() => void this.refreshAgent());
   }
 
   private statusSub?: Subscription;
+  private agentSub?: Subscription;
+
+  private async refreshAgent(): Promise<void> {
+    const status = await this.localAgent.status();
+    this.agentStatus.set(status);
+    const employeeId = this.auth.user()?.employeeId;
+    const sameAccount = !status?.employeeId || !employeeId
+      || status.employeeId.toLowerCase() === employeeId.toLowerCase();
+    this.agentReady.set(!!status?.running && !!status.signedIn && !!status.registered && sameAccount);
+  }
 
   private refreshStatus(fromPoll: boolean): void {
     this.timeEntryService.getClockStatus().subscribe({
@@ -129,6 +143,7 @@ export class TimeTrackingComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.tickSub?.unsubscribe();
     this.statusSub?.unsubscribe();
+    this.agentSub?.unsubscribe();
   }
 
   // ── Storage ────────────────────────────────────────────────────────────────
@@ -194,64 +209,73 @@ export class TimeTrackingComponent implements OnInit, OnDestroy {
     this.loading.set(true);
     this.errorMsg.set(null);
     this.notice.set(null);
-    await this.configLoaded;
-    if (this.captureEnabled()) {
-      try {
-        await this.screenSession.begin(this.captureInterval());
-      } catch (err) {
-        this.errorMsg.set(err instanceof Error ? err.message : 'Share your entire screen to clock in.');
-        this.loading.set(false);
-        return;
-      }
+    await this.refreshAgent();
+    if (!this.agentReady()) {
+      this.errorMsg.set(this.agentMessage());
+      this.loading.set(false);
+      return;
     }
-    const loc = await this.getLocation();
 
-    this.timeEntryService.clockIn({ source: this.source(), latitude: loc.lat, longitude: loc.lng })
-      .subscribe({
-        next: res => {
-          const ts = new Date(res.timestamp);
-          const expected = res.expectedClockOutAt ? new Date(res.expectedClockOutAt) : null;
-          this.status.set('clocked-in');
-          this.clockedInAt.set(ts);
-          this.breakStartedAt.set(null);
-          this.expectedClockOut.set(expected);
-          this.saveStatus('clocked-in', ts, null, expected);
-          this.loadTodayEntries();
-          this.loading.set(false);
-        },
-        error: err => {
-          this.screenSession.cancel();
-          this.errorMsg.set(apiErrorMessage(err, 'Failed to clock in.'));
-          this.loading.set(false);
-        }
-      });
+    try {
+      const challenge = await firstValueFrom(this.timeEntryService.clockInChallenge());
+      const proof = await this.localAgent.attest(
+        challenge.challengeId,
+        challenge.nonce,
+        this.auth.user()?.employeeId ?? ''
+      );
+      const loc = await this.getLocation();
+      const res = await firstValueFrom(this.timeEntryService.clockIn({
+        source: TimeEntrySource.WebApp,
+        latitude: loc.lat,
+        longitude: loc.lng,
+        deviceId: proof.deviceId,
+        challengeId: proof.challengeId,
+        nonce: proof.nonce,
+        signature: proof.signature,
+        signedAt: proof.signedAt
+      }));
+      const ts = new Date(res.timestamp);
+      const expected = res.expectedClockOutAt ? new Date(res.expectedClockOutAt) : null;
+      this.status.set('clocked-in');
+      this.clockedInAt.set(ts);
+      this.breakStartedAt.set(null);
+      this.expectedClockOut.set(expected);
+      this.saveStatus('clocked-in', ts, null, expected);
+      this.loadTodayEntries();
+      await this.localAgent.sync();
+    } catch (err) {
+      this.errorMsg.set(apiErrorMessage(err, err instanceof Error ? err.message : 'Failed to clock in.'));
+    } finally {
+      this.loading.set(false);
+    }
+  }
 
-
+  agentMessage(): string {
+    const status = this.agentStatus();
+    if (!status?.running) {
+      return 'Start EmpTrack Desktop on this computer before clocking in.';
+    }
+    if (!status.signedIn) {
+      return 'Sign in to EmpTrack Desktop with the same account before clocking in.';
+    }
+    if (!status.registered) {
+      return 'EmpTrack Desktop is still registering this computer. Wait a moment and try again.';
+    }
+    return 'EmpTrack Desktop is signed in as a different account.';
   }
 
   async clockOut(): Promise<void> {
     this.loading.set(true);
     this.errorMsg.set(null);
     this.notice.set(null);
-    const reviewing = this.screenSession.isPending();
-    const started = this.clockedInAt()?.toISOString() ?? new Date().toISOString();
-    if (reviewing) this.screenSession.stopSharing();
-    const archive = await this.screenSession.buildArchive();
-    if (archive) {
-      try {
-        await firstValueFrom(this.screenApi.uploadBatch(archive));
-      } catch (err) {
-        this.errorMsg.set(apiErrorMessage(err, 'Clock-out was not saved. The screen archive could not be uploaded.'));
-        this.loading.set(false);
-        return;
-      }
-    }
     const loc = await this.getLocation();
 
     this.timeEntryService.clockOut({ source: this.source(), latitude: loc.lat, longitude: loc.lng })
       .subscribe({
         next: res => {
-          if (res.message?.includes('automatically')) this.notice.set(res.message);
+          this.notice.set(res.message?.includes('automatically')
+            ? res.message
+            : 'Clocked out. EmpTrack Desktop will upload the screen review.');
           this.status.set('clocked-out');
           this.clockedInAt.set(null);
           this.breakStartedAt.set(null);
@@ -259,12 +283,7 @@ export class TimeTrackingComponent implements OnInit, OnDestroy {
           this.clearStorage();
           this.loadTodayEntries();
           this.loading.set(false);
-          if (!reviewing) return;
-          this.notice.set('Clocked out. The screen review is running and will be ready for a manager or admin.');
-          this.screenApi.completeReview(started, new Date().toISOString()).subscribe({
-            next: () => this.screenSession.clear(),
-            error: err => this.errorMsg.set(apiErrorMessage(err, 'Clock-out was saved. The screen review could not be scheduled.'))
-          });
+          void this.localAgent.sync();
         },
         error: err => {
           this.errorMsg.set(apiErrorMessage(err, 'Failed to clock out.'));

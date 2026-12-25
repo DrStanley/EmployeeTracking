@@ -52,8 +52,20 @@ namespace EmployeeTracking.Infrastructure.BackgroundJobs
         private async Task RunAsync(CancellationToken ct)
         {
             using var scope = _scopeFactory.CreateScope();
-            var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            var notifications = scope.ServiceProvider
+            var alerts = 0;
+            await TenantJob.ForEachCompanyAsync(scope.ServiceProvider, async token =>
+            {
+                alerts += await AlertCompanyAsync(scope.ServiceProvider, token);
+            }, ct);
+
+            _logger.LogInformation(
+                "OvertimeAlertJob completed — {Count} alerts sent.", alerts);
+        }
+
+        private static async Task<int> AlertCompanyAsync(IServiceProvider services, CancellationToken ct)
+        {
+            var uow = services.GetRequiredService<IUnitOfWork>();
+            var notifications = services
                 .GetRequiredService<INotificationService>();
 
             // Get the start of the current week (Monday)
@@ -120,8 +132,7 @@ namespace EmployeeTracking.Infrastructure.BackgroundJobs
             if (payloads.Any())
                 await notifications.SendBulkAsync(payloads, ct);
 
-            _logger.LogInformation(
-                "OvertimeAlertJob completed — {Count} alerts sent.", payloads.Count);
+            return payloads.Count;
         }
     }
 }

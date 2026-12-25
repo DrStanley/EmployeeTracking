@@ -15,13 +15,13 @@ namespace EmployeeTracking.Infrastructure.Persistence.Configurations
                 .HasMaxLength(20)
                 .IsRequired();
 
-            builder.HasIndex(e => e.EmployeeNumber)
+            builder.HasIndex(e => new { e.CompanyId, e.EmployeeNumber })
                 .IsUnique();
 
             builder.Property(e => e.FirstName).HasMaxLength(100).IsRequired();
             builder.Property(e => e.LastName).HasMaxLength(100).IsRequired();
             builder.Property(e => e.Email).HasMaxLength(256).IsRequired();
-            builder.HasIndex(e => e.Email).IsUnique();
+            builder.HasIndex(e => new { e.CompanyId, e.Email }).IsUnique();
             builder.Property(e => e.JobTitle).HasMaxLength(100).IsRequired();
             builder.Property(e => e.Location).HasMaxLength(200);
 

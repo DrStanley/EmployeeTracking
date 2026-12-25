@@ -23,8 +23,11 @@ namespace EmployeeTracking.Infrastructure.BackgroundJobs
                 try
                 {
                     using var scope = _scopeFactory.CreateScope();
-                    var service = scope.ServiceProvider.GetRequiredService<IAutoClockOutService>();
-                    await service.CloseAllDueAsync(ct);
+                    await TenantJob.ForEachCompanyAsync(scope.ServiceProvider, async token =>
+                    {
+                        var service = scope.ServiceProvider.GetRequiredService<IAutoClockOutService>();
+                        await service.CloseAllDueAsync(token);
+                    }, ct);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {

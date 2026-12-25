@@ -10,5 +10,5 @@ export const roleGuard = (allowed: string | string[]): CanActivateFn => () => {
   const roles = Array.isArray(allowed) ? allowed : [allowed];
   const hasRole = roles.some(r => user.roles.includes(r));
   if (hasRole) return true;
-  return router.createUrlTree(['/dashboard']);
+  return router.createUrlTree([store.homePath()]);
 };

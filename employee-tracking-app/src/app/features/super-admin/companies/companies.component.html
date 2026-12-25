@@ -1,0 +1,80 @@
+<div class="page-content">
+  <div class="flex justify-between items-center" style="margin-bottom: 24px;">
+    <div>
+      <h1>Companies</h1>
+      <p class="text-secondary">Create a company, then add the admin who will manage that company's people and records.</p>
+    </div>
+    <button class="btn btn-primary" (click)="openCreate()">
+      <mat-icon>add_business</mat-icon> Add company
+    </button>
+  </div>
+
+  @if (errorMsg()) {
+    <div class="error-banner">{{ errorMsg() }}</div>
+  }
+
+  @if (loading()) {
+    <app-loading-skeleton type="card"></app-loading-skeleton>
+  } @else if (companies().length === 0) {
+    <app-empty-state icon="apartment" title="No companies yet" message="Create a company to start assigning an admin."></app-empty-state>
+  } @else {
+    <div class="card table-wrap">
+      <table class="lines-table">
+        <thead>
+          <tr>
+            <th>Company</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (company of companies(); track company.id) {
+            <tr>
+              <td>{{ company.name }}</td>
+              <td>{{ company.isActive ? 'Active' : 'Inactive' }}</td>
+              <td>
+                <button class="btn btn-secondary" type="button" (click)="openAdmin(company)">Add admin</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (showCompanyForm()) {
+    <div class="card form-card">
+      <h2>New company</h2>
+      @if (formError()) { <div class="error-banner">{{ formError() }}</div> }
+      <form [formGroup]="companyForm" (ngSubmit)="saveCompany()">
+        <label>Company name</label>
+        <input formControlName="name" />
+        <div class="form-actions">
+          <button class="btn btn-secondary" type="button" (click)="showCompanyForm.set(false)">Cancel</button>
+          <button class="btn btn-primary" type="submit">Create company</button>
+        </div>
+      </form>
+    </div>
+  }
+
+  @if (adminCompany(); as company) {
+    <div class="card form-card">
+      <h2>Add admin for {{ company.name }}</h2>
+      @if (formError()) { <div class="error-banner">{{ formError() }}</div> }
+      <form [formGroup]="adminForm" (ngSubmit)="saveAdmin()">
+        <label>First name</label>
+        <input formControlName="firstName" />
+        <label>Last name</label>
+        <input formControlName="lastName" />
+        <label>Email</label>
+        <input formControlName="email" type="email" />
+        <label>Password</label>
+        <input formControlName="password" type="password" />
+        <div class="form-actions">
+          <button class="btn btn-secondary" type="button" (click)="adminCompany.set(null)">Cancel</button>
+          <button class="btn btn-primary" type="submit">Add admin</button>
+        </div>
+      </form>
+    </div>
+  }
+</div>

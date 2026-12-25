@@ -14,96 +14,117 @@ namespace EmployeeTracking.Infrastructure.Handlers
         private readonly IJwtTokenService _jwtTokenService;
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IUnitOfWork _uow;
+        private readonly ITenantContext _tenant;
 
         public RefreshTokenCommandHandler(
             IJwtTokenService jwtTokenService,
             UserManager<ApplicationUser> userManager,
-            IUnitOfWork uow)
+            IUnitOfWork uow,
+            ITenantContext tenant)
         {
             _jwtTokenService = jwtTokenService;
             _userManager = userManager;
             _uow = uow;
+            _tenant = tenant;
         }
 
         public async Task<AuthResponse> Handle(
             RefreshTokenCommand request, CancellationToken ct)
         {
-            // 1. Validate the expired access token and extract claims
-            var principal = _jwtTokenService
-                .GetPrincipalFromExpiredToken(request.AccessToken)
-                ?? throw new UnauthorizedAccessException(
-                    "Invalid access token.");
+            ApplicationUser user;
+            IList<string> roles;
+            Domain.Entities.RefreshToken storedToken;
 
-            var userId = principal.FindFirst(
-                System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
-                ?? throw new UnauthorizedAccessException(
-                    "Invalid access token — missing user ID claim.");
-
-            // 2. Load and validate the refresh token
-            var storedToken = await _uow.RefreshTokens
-                .GetByTokenAsync(request.RefreshToken, ct)
-                ?? throw new UnauthorizedAccessException(
-                    "Refresh token not found.");
-
-            if (storedToken.UserId != userId)
-                throw new UnauthorizedAccessException(
-                    "Refresh token does not match the access token.");
-
-            if (storedToken.IsExpired)
-                throw new UnauthorizedAccessException(
-                    "Refresh token has expired. Please log in again.");
-
-            if (storedToken.IsRevoked)
+            using (_tenant.BeginBypass())
             {
-                // Token reuse detected — revoke ALL tokens for this user
-                // This indicates a potential token theft
-                await _uow.RefreshTokens.RevokeAllForUserAsync(
-                    userId, "Token reuse detected — possible theft", ct);
-                await _uow.SaveChangesAsync(ct);
+                var principal = _jwtTokenService
+                    .GetPrincipalFromExpiredToken(request.AccessToken)
+                    ?? throw new UnauthorizedAccessException(
+                        "Invalid access token.");
 
-                throw new UnauthorizedAccessException(
-                    "Refresh token has been revoked. " +
-                    "All sessions have been terminated for security.");
+                var userId = principal.FindFirst(
+                    System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                    ?? throw new UnauthorizedAccessException(
+                        "Invalid access token — missing user ID claim.");
+
+                storedToken = await _uow.RefreshTokens
+                    .GetByTokenAsync(request.RefreshToken, ct)
+                    ?? throw new UnauthorizedAccessException(
+                        "Refresh token not found.");
+
+                if (storedToken.UserId != userId)
+                    throw new UnauthorizedAccessException(
+                        "Refresh token does not match the access token.");
+
+                if (storedToken.IsExpired)
+                    throw new UnauthorizedAccessException(
+                        "Refresh token has expired. Please log in again.");
+
+                if (storedToken.IsRevoked)
+                {
+                    await _uow.RefreshTokens.RevokeAllForUserAsync(
+                        userId, "Token reuse detected — possible theft", ct);
+                    await _uow.SaveChangesAsync(ct);
+
+                    throw new UnauthorizedAccessException(
+                        "Refresh token has been revoked. " +
+                        "All sessions have been terminated for security.");
+                }
+
+                user = await _userManager.FindByIdAsync(userId)
+                    ?? throw new UnauthorizedAccessException("User not found.");
+
+                if (await _userManager.IsLockedOutAsync(user))
+                    throw new UnauthorizedAccessException(
+                        "Account is locked. Please contact your administrator.");
+
+                roles = await _userManager.GetRolesAsync(user);
+                if (!roles.Contains("SuperAdmin"))
+                {
+                    if (user.CompanyId is not Guid companyId)
+                        throw new UnauthorizedAccessException("This account is not assigned to a company.");
+                    var company = await _uow.Companies.GetByIdAsync(companyId, ct);
+                    if (company is null || !company.IsActive)
+                        throw new UnauthorizedAccessException("This company is not available.");
+                }
             }
 
-            // 3. Load the user and verify they are still active
-            var user = await _userManager.FindByIdAsync(userId)
-                ?? throw new UnauthorizedAccessException("User not found.");
+            IDisposable scope = roles.Contains("SuperAdmin")
+                ? _tenant.BeginBypass()
+                : _tenant.UseCompany(user.CompanyId!.Value);
+            using (scope)
+            {
+                var employee = user.EmployeeId != Guid.Empty
+                    ? await _uow.Employees.GetByIdAsync(user.EmployeeId, ct)
+                    : null;
+                var status = AccountAccess.Resolve(user.AccountStatus, employee?.AccountStatus);
+                if (status == AccountStatus.Deleted)
+                    throw new UnauthorizedAccessException(AccountStatusMessages.Deleted);
 
-            if (await _userManager.IsLockedOutAsync(user))
-                throw new UnauthorizedAccessException(
-                    "Account is locked. Please contact your administrator.");
+                var fullName = employee?.FullName ?? user.Email!;
+                var newAccessToken = _jwtTokenService.GenerateAccessToken(
+                    user.Id, user.Email!, fullName, user.EmployeeId, roles, user.CompanyId);
+                var newRefreshToken = _jwtTokenService.GenerateRefreshToken(user.Id);
+                if (user.CompanyId is Guid companyId)
+                    newRefreshToken.AssignCompany(companyId);
 
-            var employee = user.EmployeeId != Guid.Empty
-                ? await _uow.Employees.GetByIdAsync(user.EmployeeId, ct)
-                : null;
-            var status = AccountAccess.Resolve(user.AccountStatus, employee?.AccountStatus);
-            if (status == AccountStatus.Deleted)
-                throw new UnauthorizedAccessException(AccountStatusMessages.Deleted);
+                storedToken.Revoke(
+                    reason: "Rotated on refresh",
+                    replacedByToken: newRefreshToken.Token);
 
-            var fullName = employee?.FullName ?? user.Email!;
-            var roles = await _userManager.GetRolesAsync(user);
-            var newAccessToken = _jwtTokenService.GenerateAccessToken(
-                user.Id, user.Email!, fullName, user.EmployeeId, roles);
-            var newRefreshToken = _jwtTokenService.GenerateRefreshToken(user.Id);
+                _uow.RefreshTokens.Update(storedToken);
+                await _uow.RefreshTokens.AddAsync(newRefreshToken, ct);
+                await _uow.SaveChangesAsync(ct);
 
-            // 5. Rotate — revoke the old refresh token and save the new one
-            storedToken.Revoke(
-                reason: "Rotated on refresh",
-                replacedByToken: newRefreshToken.Token);
-
-            _uow.RefreshTokens.Update(storedToken);
-            await _uow.RefreshTokens.AddAsync(newRefreshToken, ct);
-            await _uow.SaveChangesAsync(ct);
-
-            return new AuthResponse(
-                AccessToken: newAccessToken,
-                RefreshToken: newRefreshToken.Token,
-                Email: user.Email!,
-                FullName: fullName,
-                Roles: roles,
-                AccessTokenExpiresAt: DateTime.UtcNow.AddMinutes(15),
-                AccountStatus: status.ToString());
+                return new AuthResponse(
+                    AccessToken: newAccessToken,
+                    RefreshToken: newRefreshToken.Token,
+                    Email: user.Email!,
+                    FullName: fullName,
+                    Roles: roles,
+                    AccessTokenExpiresAt: DateTime.UtcNow.AddMinutes(15),
+                    AccountStatus: status.ToString());
+            }
         }
     }
 }

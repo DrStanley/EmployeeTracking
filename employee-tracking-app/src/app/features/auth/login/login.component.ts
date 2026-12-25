@@ -22,7 +22,7 @@ export class LoginComponent implements OnInit {
 
   ngOnInit(): void {
     if (this.store.refreshToken() || this.store.isAuthenticated()) {
-      this.router.navigateByUrl(this.store.accountStatus() === 'Suspended' ? '/account-suspended' : '/dashboard');
+      this.router.navigateByUrl(this.store.accountStatus() === 'Suspended' ? '/account-suspended' : this.store.homePath());
     }
   }
 
