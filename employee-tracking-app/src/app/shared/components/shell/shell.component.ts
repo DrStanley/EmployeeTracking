@@ -39,6 +39,7 @@ export class ShellComponent implements OnDestroy {
   currentPath  = signal('');
   darkMode     = signal(localStorage.getItem('theme') === 'dark');
   readonly navItems: NavItem[] = [
+    { label: 'Guide', icon: 'menu_book', route: '/guide' },
     { label: 'Dashboard', icon: 'grid_view', route: '/dashboard' },
     { label: 'Activity', icon: 'apps', route: '/activity' },
     { label: 'Time Tracking', icon: 'schedule', route: '/time-tracking', roles: ['Employee', 'Manager'] },
@@ -79,7 +80,10 @@ export class ShellComponent implements OnDestroy {
     const user = this.store.user();
     if (!user) return [];
     if (this.store.isSuperAdmin()) {
-      return [{ label: 'Companies', icon: 'apartment', route: '/companies' }];
+      return [
+        { label: 'Guide', icon: 'menu_book', route: '/guide' },
+        { label: 'Companies', icon: 'apartment', route: '/companies' }
+      ];
     }
     return this.navItems.filter(item => {
       if (!item.roles) return true;
@@ -92,12 +96,13 @@ export class ShellComponent implements OnDestroy {
   }
 
   pageTitle(): string {
-    const path = this.currentPath().split('?')[0];
+    const path = this.currentPath().split('?')[0].split('#')[0];
     const items = [
       ...this.navItems,
       ...this.adminNavItems,
       { label: 'Profile', icon: 'person', route: '/profile' },
-      { label: 'Companies', icon: 'apartment', route: '/companies' }
+      { label: 'Companies', icon: 'apartment', route: '/companies' },
+      { label: 'Guide', icon: 'menu_book', route: '/guide' }
     ];
     const match = items
       .filter(item => path === item.route || path.startsWith(item.route + '/'))

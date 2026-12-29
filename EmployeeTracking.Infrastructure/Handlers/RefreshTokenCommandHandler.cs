@@ -3,6 +3,7 @@ using EmployeeTracking.Application.DTOs;
 using EmployeeTracking.Application.Interfaces;
 using EmployeeTracking.Domain.Enums;
 using EmployeeTracking.Infrastructure.Identity;
+using EmployeeTracking.Infrastructure.Services;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
 
@@ -48,7 +49,8 @@ namespace EmployeeTracking.Infrastructure.Handlers
                         "Invalid access token — missing user ID claim.");
 
                 storedToken = await _uow.RefreshTokens
-                    .GetByTokenAsync(request.RefreshToken, ct)
+                    .GetByTokenAsync(TokenHasher.Hash(request.RefreshToken), ct)
+                    ?? await _uow.RefreshTokens.GetByTokenAsync(request.RefreshToken, ct)
                     ?? throw new UnauthorizedAccessException(
                         "Refresh token not found.");
 
@@ -75,8 +77,7 @@ namespace EmployeeTracking.Infrastructure.Handlers
                     ?? throw new UnauthorizedAccessException("User not found.");
 
                 if (await _userManager.IsLockedOutAsync(user))
-                    throw new UnauthorizedAccessException(
-                        "Account is locked. Please contact your administrator.");
+                    throw new UnauthorizedAccessException("Invalid email or password.");
 
                 roles = await _userManager.GetRolesAsync(user);
                 if (!roles.Contains("SuperAdmin"))
@@ -105,6 +106,8 @@ namespace EmployeeTracking.Infrastructure.Handlers
                 var newAccessToken = _jwtTokenService.GenerateAccessToken(
                     user.Id, user.Email!, fullName, user.EmployeeId, roles, user.CompanyId);
                 var newRefreshToken = _jwtTokenService.GenerateRefreshToken(user.Id);
+                var rawRefreshToken = newRefreshToken.Token;
+                newRefreshToken.ReplaceStoredToken(TokenHasher.Hash(rawRefreshToken));
                 if (user.CompanyId is Guid companyId)
                     newRefreshToken.AssignCompany(companyId);
 
@@ -124,7 +127,7 @@ namespace EmployeeTracking.Infrastructure.Handlers
 
                 return new AuthResponse(
                     AccessToken: newAccessToken,
-                    RefreshToken: newRefreshToken.Token,
+                    RefreshToken: rawRefreshToken,
                     Email: user.Email!,
                     FullName: fullName,
                     Roles: roles,

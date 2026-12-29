@@ -1,3 +1,4 @@
+using EmployeeTracking.API.Extensions;
 using EmployeeTracking.Application.Commands.Auth;
 using EmployeeTracking.Application.DTOs;
 using EmployeeTracking.Application.Queries.Auth;
@@ -86,7 +87,7 @@ namespace EmployeeTracking.API.Controllers
         public async Task<IActionResult> Logout(
             [FromBody] RevokeTokenRequest request, CancellationToken ct)
         {
-            await _mediator.Send(new RevokeTokenCommand(request.RefreshToken), ct);
+            await _mediator.Send(new RevokeTokenCommand(request.RefreshToken, User.GetUserId()), ct);
             return NoContent();
         }
 
@@ -113,9 +114,3 @@ namespace EmployeeTracking.API.Controllers
                 new GetCurrentUserQuery(User.FindFirstValue(ClaimTypes.Email)!), ct));
     }
 }
-//Admin test data
-//    Username: vosedi8744@cadinr.com
-//    Password: Vosedi8744@cadinr.com
-//Manager test data
-//    Username: s6zrp0jc6c@lnovic.com
-//    Password: S6zrp0jc6c@lnovic.com

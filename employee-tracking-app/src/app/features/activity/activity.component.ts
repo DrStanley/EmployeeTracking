@@ -6,6 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthStore } from '../../core/auth/auth.store';
 import { ActivityService } from '../../core/services/activity.service';
+import { csvCell } from '../../core/csv';
 import { apiErrorMessage } from '../../core/http/api-error';
 import { TimeEntryService } from '../../core/services/time-entry.service';
 import {
@@ -164,7 +165,7 @@ export class ActivityComponent implements OnInit {
       ['Clocked hours', this.workedHours()],
       ['App hours', report.totalHours]
     ];
-    const csv = rows.map(row => row.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+    const csv = rows.map(row => row.map(cell => csvCell(cell)).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');

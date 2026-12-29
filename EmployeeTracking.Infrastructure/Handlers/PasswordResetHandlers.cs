@@ -60,11 +60,14 @@ namespace EmployeeTracking.Infrastructure.Handlers
     {
         private readonly UserManager<ApplicationUser> _users;
         private readonly ITenantContext _tenant;
+        private readonly IUnitOfWork _uow;
 
-        public ResetPasswordCommandHandler(UserManager<ApplicationUser> users, ITenantContext tenant)
+        public ResetPasswordCommandHandler(
+            UserManager<ApplicationUser> users, ITenantContext tenant, IUnitOfWork uow)
         {
             _users = users;
             _tenant = tenant;
+            _uow = uow;
         }
 
         public async Task<Unit> Handle(ResetPasswordCommand request, CancellationToken ct)
@@ -76,6 +79,8 @@ namespace EmployeeTracking.Infrastructure.Handlers
             var result = await _users.ResetPasswordAsync(user, request.Token, request.NewPassword);
             if (!result.Succeeded)
                 throw new DomainException(string.Join(" ", result.Errors.Select(error => error.Description)));
+            await _uow.RefreshTokens.RevokeAllForUserAsync(user.Id, "Password reset", ct);
+            await _uow.SaveChangesAsync(ct);
             return Unit.Value;
         }
     }

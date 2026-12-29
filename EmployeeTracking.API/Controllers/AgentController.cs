@@ -23,8 +23,11 @@ namespace EmployeeTracking.API.Controllers
                 User.GetEmployeeId(),
                 request.DeviceId,
                 request.Hostname,
-                request.Platform), ct);
-            return Ok(new AgentRegisterResponse(result.DeviceId, result.DeviceSecret));
+                request.Platform,
+                request.PublicKey,
+                request.SignedAt,
+                request.Signature), ct);
+            return Ok(new AgentRegisterResponse(result.DeviceId));
         }
     }
 }

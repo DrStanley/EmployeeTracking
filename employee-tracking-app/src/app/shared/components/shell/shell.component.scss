@@ -157,6 +157,7 @@
   cursor: pointer;
   display: flex; align-items: center; justify-content: center;
   color: var(--color-text-secondary);
+  text-decoration: none;
   transition: background var(--transition-fast);
   .material-icons { font-size: 20px; }
   &:hover { background: var(--color-background); color: var(--color-text-primary); }

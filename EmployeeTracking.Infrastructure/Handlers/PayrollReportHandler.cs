@@ -27,7 +27,7 @@ namespace EmployeeTracking.Infrastructure.Handlers
             var period = await _uow.PayPeriods.GetByIdAsync(request.PayPeriodId, ct)
                 ?? throw new NotFoundException(nameof(PayPeriod), request.PayPeriodId);
 
-            var reports = await _uow.PayrollReports
+            IReadOnlyList<PayrollReport> reports = await _uow.PayrollReports
                 .GetByPayPeriodAsync(request.PayPeriodId, ct);
 
             if (!reports.Any())
@@ -35,6 +35,14 @@ namespace EmployeeTracking.Infrastructure.Handlers
                     "PayrollReport",
                     $"No report generated yet for period '{period.Name}'. " +
                     "Call POST /api/reports/payroll/generate first.");
+
+            if (!request.IsAdmin)
+            {
+                var reportsForManager = await _uow.Employees.GetByManagerAsync(request.RequesterId, ct);
+                var allowed = reportsForManager.Select(employee => employee.Id).ToHashSet();
+                allowed.Add(request.RequesterId);
+                reports = reports.Where(report => allowed.Contains(report.EmployeeId)).ToList();
+            }
 
             return PayrollDtoHelper.BuildDto(period, reports);
         }

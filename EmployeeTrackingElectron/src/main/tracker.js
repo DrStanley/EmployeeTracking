@@ -31,7 +31,7 @@ class Tracker {
     this.clockedInAt = null;
     this.breakStartedAt = null;
     this.expectedClockOutAt = null;
-    this.captureEnabled = true;
+    this.captureEnabled = false;
     this.captureInterval = 5;
     this.currentApp = null;
     this.appStartedAt = null;
@@ -81,6 +81,7 @@ class Tracker {
   }
 
   async start() {
+    this.clearLeftoverCaptures();
     const saved = store.read();
     this.device = system.deviceInfo(saved.deviceId);
     if (saved.accessToken || saved.refreshToken) {
@@ -128,15 +129,17 @@ class Tracker {
     await api.registerDevice(this.device);
   }
 
-  localStatus() {
+  localStatus(employeeId) {
     const saved = store.read();
+    const signedIn = !!(saved.accessToken || saved.refreshToken);
+    const currentId = saved.user?.employeeId;
+    const sameAccount = !employeeId || !currentId
+      || String(employeeId).toLowerCase() === String(currentId).toLowerCase();
     return {
       running: true,
-      signedIn: !!(saved.accessToken || saved.refreshToken),
-      email: saved.user?.email || null,
-      employeeId: saved.user?.employeeId || null,
-      deviceId: saved.deviceId,
-      registered: !!saved.deviceSecret,
+      signedIn,
+      sameAccount,
+      registered: !!saved.registered && !!saved.devicePrivateKey,
       clockStatus: this.clockStatus,
       canTrack: this.canTrack()
     };
@@ -144,13 +147,23 @@ class Tracker {
 
   async attest(body) {
     if (!this.canTrack()) throw new Error('Sign in to EmpTrack Desktop with an employee or manager account.');
-    if (!store.read().deviceSecret) await this.registerDevice();
+    if (!store.read().registered) await this.registerDevice();
     const employeeId = store.read().user?.employeeId;
     if (body.employeeId && employeeId && String(body.employeeId).toLowerCase() !== String(employeeId).toLowerCase()) {
       throw new Error('EmpTrack Desktop is signed in as a different account.');
     }
     if (!body.challengeId || !body.nonce) throw new Error('A clock-in challenge is required.');
     return api.attestChallenge(body);
+  }
+
+  async clockOutProof(body) {
+    if (!this.canTrack()) throw new Error('Sign in to EmpTrack Desktop with an employee or manager account.');
+    if (!store.read().registered) await this.registerDevice();
+    const employeeId = store.read().user?.employeeId;
+    if (body.employeeId && employeeId && String(body.employeeId).toLowerCase() !== String(employeeId).toLowerCase()) {
+      throw new Error('EmpTrack Desktop is signed in as a different account.');
+    }
+    return api.clockOutProof();
   }
 
   startPresence() {
@@ -226,7 +239,7 @@ class Tracker {
       this.captureEnabled = !!config.enabled;
       this.captureInterval = Math.min(60, Math.max(1, config.intervalMinutes || 5));
     } catch {
-      this.captureEnabled = true;
+      this.captureEnabled = false;
       this.captureInterval = 5;
     }
   }
@@ -246,11 +259,16 @@ class Tracker {
     } else if (this.clockStatus === 'on-break') {
       this.pauseTracking();
     } else {
-      if (fromPoll && previous !== 'clocked-out') {
-        this.notice = 'You were clocked out automatically.';
+      if (previous !== 'clocked-out') {
+        if (fromPoll) this.notice = 'You were clocked out automatically.';
+        try {
+          await this.uploadCaptures();
+        } catch (err) {
+          this.error = err.message;
+        }
         await this.finishReview();
       }
-      await this.stopTracking(false);
+      await this.stopTracking();
     }
     this.emit();
   }
@@ -260,7 +278,7 @@ class Tracker {
       if (!this.canTrack()) throw new Error('This account cannot clock in. Use an employee or manager account.');
       if (store.read().user?.accountStatus === 'Suspended') throw new Error('Your account is suspended.');
       await this.loadCaptureConfig();
-      if (!store.read().deviceSecret) await this.registerDevice();
+      if (!store.read().registered) await this.registerDevice();
       const result = await api.clockIn();
       this.clockStatus = 'clocked-in';
       this.clockedInAt = result.timestamp;
@@ -281,7 +299,7 @@ class Tracker {
     await this.run(async () => {
       await this.flushAppSession();
       await this.uploadCaptures();
-      const result = await api.clockOut(store.read().deviceId);
+      const result = await api.clockOut();
       this.clockStatus = 'clocked-out';
       this.clockedInAt = null;
       this.breakStartedAt = null;
@@ -447,6 +465,14 @@ class Tracker {
     }
   }
 
+  clearLeftoverCaptures() {
+    const folder = path.join(app.getPath('userData'), 'captures');
+    if (!fs.existsSync(folder)) return;
+    for (const name of fs.readdirSync(folder)) {
+      try { fs.unlinkSync(path.join(folder, name)); } catch { /* leftover cleanup is best effort */ }
+    }
+  }
+
   async uploadCaptures() {
     if (!this.captures.length) return;
     const files = this.captures.map(item => ({
@@ -469,7 +495,7 @@ class Tracker {
 
   async sendHeartbeat() {
     if (!this.canTrack()) return;
-    if (!store.read().deviceSecret) await this.registerDevice();
+    if (!store.read().registered) await this.registerDevice();
     const saved = store.read();
     await api.heartbeat({
       deviceId: saved.deviceId,

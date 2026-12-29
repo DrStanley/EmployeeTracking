@@ -6,6 +6,21 @@
     </div>
   </div>
 
+  @if (store.isEmployee() || store.isManager()) {
+    <div class="card desktop-download">
+      <div>
+        <h3>EmpTrack Desktop</h3>
+        <p class="text-secondary text-sm">Clock in needs the desktop app on this computer. Download it, sign in with this same account, and leave it running.</p>
+      </div>
+      <div class="desktop-download-actions">
+        <a [href]="desktopDownloadUrl" [attr.download]="desktopDownloadName" class="btn btn-primary">
+          <mat-icon>download</mat-icon> Download desktop app
+        </a>
+        <a routerLink="/guide" fragment="desktop" class="btn btn-secondary">How to connect</a>
+      </div>
+    </div>
+  }
+
   @if (loading()) {
     <div class="grid-cols-4">
       @for (i of [1,2,3,4]; track i) {
@@ -153,6 +168,9 @@
         </a>
         <a routerLink="/time-tracking" class="btn btn-primary" *hasRole="['Employee','Manager']">
           <mat-icon>schedule</mat-icon> Clock In
+        </a>
+        <a [href]="desktopDownloadUrl" [attr.download]="desktopDownloadName" class="btn btn-secondary" *hasRole="['Employee','Manager']">
+          <mat-icon>download</mat-icon> Download desktop app
         </a>
         <a routerLink="/pto" class="btn btn-secondary" *hasRole="['Employee','Manager']">
           <mat-icon>beach_access</mat-icon> Request PTO

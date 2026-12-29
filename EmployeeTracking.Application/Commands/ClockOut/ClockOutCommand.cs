@@ -9,6 +9,8 @@ namespace EmployeeTracking.Application.Commands.ClockOut
         TimeEntrySource Source,
         double? Latitude,
         double? Longitude,
-        string? DeviceId
+        string? DeviceId,
+        string? Signature = null,
+        DateTimeOffset? SignedAt = null
     ) : IRequest<ClockOutResponse>;
 }

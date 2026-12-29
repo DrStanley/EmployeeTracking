@@ -3,6 +3,7 @@ using EmployeeTracking.Application.DTOs;
 using EmployeeTracking.Application.Interfaces;
 using EmployeeTracking.Domain.Enums;
 using EmployeeTracking.Infrastructure.Identity;
+using EmployeeTracking.Infrastructure.Services;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
 
@@ -43,12 +44,7 @@ namespace EmployeeTracking.Infrastructure.Handlers
                 var result = await _signInManager.CheckPasswordSignInAsync(
                     user, request.Password, lockoutOnFailure: true);
 
-                if (result.IsLockedOut)
-                    throw new UnauthorizedAccessException(
-                        "Account is locked due to multiple failed attempts. " +
-                        "Try again in 5 minutes.");
-
-                if (!result.Succeeded)
+                if (result.IsLockedOut || !result.Succeeded)
                     throw new UnauthorizedAccessException("Invalid email or password.");
 
                 roles = await _userManager.GetRolesAsync(user);
@@ -86,6 +82,8 @@ namespace EmployeeTracking.Infrastructure.Handlers
             var accessToken = _jwtTokenService.GenerateAccessToken(
                 user.Id, user.Email!, fullName, user.EmployeeId, roles, user.CompanyId);
             var refreshToken = _jwtTokenService.GenerateRefreshToken(user.Id);
+            var rawRefreshToken = refreshToken.Token;
+            refreshToken.ReplaceStoredToken(TokenHasher.Hash(rawRefreshToken));
             if (user.CompanyId is Guid companyId)
                 refreshToken.AssignCompany(companyId);
 
@@ -103,7 +101,7 @@ namespace EmployeeTracking.Infrastructure.Handlers
 
             return new AuthResponse(
                 AccessToken: accessToken,
-                RefreshToken: refreshToken.Token,
+                RefreshToken: rawRefreshToken,
                 Email: user.Email!,
                 FullName: fullName!,
                 Roles: roles,

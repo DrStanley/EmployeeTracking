@@ -7,8 +7,8 @@ export const authGuard: CanActivateFn = () => {
   const router = inject(Router);
   if (store.isAuthenticated()) return true;
   // Check if we have tokens in storage but store not yet hydrated
-  const access  = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
-  const refresh = localStorage.getItem('refreshToken');
+  const access  = sessionStorage.getItem('accessToken') || localStorage.getItem('accessToken');
+  const refresh = sessionStorage.getItem('refreshToken') || localStorage.getItem('refreshToken');
   if (access || refresh) {
     store.restoreSession();
     if (store.isAuthenticated() || refresh) return true;

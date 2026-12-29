@@ -71,7 +71,9 @@ namespace EmployeeTracking.Infrastructure.Handlers
         public async Task<ScreenFrameDto> Handle(UploadScreenFrameCommand request, CancellationToken ct)
         {
             await AgentScreenGuard.RequireAsync(_uow, _attestation, request.EmployeeId, request.DeviceId, request.SignedAt, request.Signature, ct);
-            var key = await _storage.SaveAsync(request.EmployeeId, request.Content, request.ContentType, ct);
+            ScreenImageGuard.EnsureCapturedAt(request.CapturedAt);
+            await using var image = await ScreenImageGuard.CopyJpegAsync(request.Content, ct);
+            var key = await _storage.SaveAsync(request.EmployeeId, image, "image/jpeg", ct);
             var frame = ScreenCaptureFrame.Record(request.EmployeeId, request.CapturedAt, key);
             await _uow.ScreenCapture.AddFrameAsync(frame, ct);
             await _uow.SaveChangesAsync(ct);
@@ -136,17 +138,26 @@ namespace EmployeeTracking.Infrastructure.Handlers
             var manifest = ReadManifest(zip);
             var count = 0;
 
+            if (zip.Entries.Count > ScreenImageGuard.MaxZipEntries)
+                throw new DomainException("The screen archive contains too many files.");
+
+            long decompressed = 0;
             foreach (var entry in zip.Entries.Where(item =>
                 item.Name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
                 || item.Name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)))
             {
+                if (entry.Length > ScreenImageGuard.MaxImageBytes)
+                    throw new DomainException("A screen image in the archive is too large.");
+
                 var capturedAt = manifest.TryGetValue(entry.Name, out var stamped)
                     ? stamped
                     : DateTimeOffset.UtcNow;
+                ScreenImageGuard.EnsureCapturedAt(capturedAt);
                 await using var stream = entry.Open();
-                await using var copy = new MemoryStream();
-                await stream.CopyToAsync(copy, ct);
-                copy.Position = 0;
+                await using var copy = await ScreenImageGuard.CopyJpegAsync(stream, ct);
+                decompressed += copy.Length;
+                if (decompressed > ScreenImageGuard.MaxArchiveBytes)
+                    throw new DomainException("The screen archive is too large after decompression.");
                 var key = await _storage.SaveAsync(request.EmployeeId, copy, "image/jpeg", ct);
                 await _uow.ScreenCapture.AddFrameAsync(
                     ScreenCaptureFrame.Record(request.EmployeeId, capturedAt, key), ct);
@@ -233,10 +244,16 @@ namespace EmployeeTracking.Infrastructure.Handlers
         {
             var reviews = await _uow.ScreenCapture.GetRecentReviewsAsync(50, ct);
             var jobs = await _uow.ScreenCapture.GetVisibleJobsAsync(50, ct);
-            if (!request.IsAdmin && !request.IsManager)
+            if (!request.IsAdmin)
             {
-                reviews = reviews.Where(item => item.EmployeeId == request.RequesterId).ToList();
-                jobs = jobs.Where(item => item.EmployeeId == request.RequesterId).ToList();
+                var allowed = new HashSet<Guid> { request.RequesterId };
+                if (request.IsManager)
+                {
+                    foreach (var report in await _uow.Employees.GetByManagerAsync(request.RequesterId, ct))
+                        allowed.Add(report.Id);
+                }
+                reviews = reviews.Where(item => allowed.Contains(item.EmployeeId)).ToList();
+                jobs = jobs.Where(item => allowed.Contains(item.EmployeeId)).ToList();
             }
             var ready = reviews.Select(review => new ScreenReviewDto(
                 review.Id,
@@ -290,6 +307,36 @@ namespace EmployeeTracking.Infrastructure.Handlers
             var payload = AgentSignature.ScreenPayload(employeeId, deviceId, signedAt.Value);
             return attestation.VerifySignedRequestAsync(
                 employeeId, deviceId, signedAt, signature, payload, ct);
+        }
+    }
+
+    internal static class ScreenImageGuard
+    {
+        public const int MaxZipEntries = 200;
+        public const int MaxImageBytes = 8_000_000;
+        public const int MaxArchiveBytes = 80_000_000;
+
+        public static void EnsureCapturedAt(DateTimeOffset capturedAt)
+        {
+            var now = DateTimeOffset.UtcNow;
+            if (capturedAt > now.AddMinutes(2))
+                throw new DomainException("Screen capture time cannot be in the future.");
+            if (capturedAt < now.AddHours(-16))
+                throw new DomainException("Screen capture time is too old.");
+        }
+
+        public static async Task<MemoryStream> CopyJpegAsync(Stream content, CancellationToken ct)
+        {
+            var copy = new MemoryStream();
+            await content.CopyToAsync(copy, ct);
+            if (copy.Length == 0 || copy.Length > MaxImageBytes)
+                throw new DomainException("A JPEG screen image is required.");
+            copy.Position = 0;
+            var header = new byte[3];
+            if (copy.Read(header, 0, 3) < 3 || header[0] != 0xFF || header[1] != 0xD8 || header[2] != 0xFF)
+                throw new DomainException("Screen images must be JPEG files.");
+            copy.Position = 0;
+            return copy;
         }
     }
 }

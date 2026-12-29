@@ -13,10 +13,24 @@ namespace EmployeeTracking.Infrastructure.Services
         public AgentAttestationService(IUnitOfWork uow) => _uow = uow;
 
         public async Task<AgentRegisterResult> RegisterAsync(
-            Guid employeeId, string deviceId, string? hostname, string? platform, CancellationToken ct)
+            Guid employeeId,
+            string deviceId,
+            string? hostname,
+            string? platform,
+            string publicKey,
+            DateTimeOffset signedAt,
+            string signature,
+            CancellationToken ct)
         {
             if (string.IsNullOrWhiteSpace(deviceId))
                 throw new DomainException("Device id is required.");
+            if (!AgentSignature.IsPublicKey(publicKey))
+                throw new DomainException("A desktop device public key is required.");
+
+            EnsureFresh(signedAt);
+            var payload = AgentSignature.RegisterPayload(deviceId, publicKey, signedAt);
+            if (!AgentSignature.Verify(publicKey, payload, signature))
+                throw new DomainException("Desktop agent signature is invalid. Start EmpTrack Desktop and try again.");
 
             var presence = await _uow.AgentPresence.GetAsync(employeeId, deviceId.Trim(), ct);
             if (presence == null)
@@ -29,11 +43,10 @@ namespace EmployeeTracking.Infrastructure.Services
                 await _uow.AgentPresence.AddAsync(presence, ct);
             }
 
-            var secret = AgentSignature.CreateSecret();
-            presence.BindSecret(secret);
+            presence.BindSecret(publicKey);
             presence.Touch(hostname ?? string.Empty, platform ?? string.Empty, presence.CurrentApp, presence.Idle);
             await _uow.SaveChangesAsync(ct);
-            return new AgentRegisterResult(presence.DeviceId, secret);
+            return new AgentRegisterResult(presence.DeviceId);
         }
 
         public async Task<ClockInChallengeDto> IssueChallengeAsync(Guid employeeId, CancellationToken ct)

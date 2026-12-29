@@ -24,6 +24,16 @@ npm install
 npm start
 ```
 
+To build the Windows installer used by the website download links:
+
+```bash
+cd EmployeeTrackingElectron
+npm install
+npm run dist
+```
+
+That writes `EmpTrack-Desktop-Setup-<version>.exe`, using the version in `package.json`, copies it to `employee-tracking-app/src/assets/downloads/`, and updates the Angular download links to that versioned file.
+
 The agent always calls the production API at `https://employee-tracking-api.runasp.net/api`.
 
 The agent stays signed in until you choose Sign out. Screen snapshots stay on this computer and upload as one zip when you clock out.

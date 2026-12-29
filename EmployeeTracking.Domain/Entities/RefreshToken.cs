@@ -28,6 +28,13 @@ namespace EmployeeTracking.Domain.Entities
         public bool IsExpired => DateTimeOffset.UtcNow >= ExpiresAt;
         public bool IsActive => !IsRevoked && !IsExpired;
 
+        public void ReplaceStoredToken(string storedToken)
+        {
+            if (string.IsNullOrWhiteSpace(storedToken))
+                throw new DomainException("Refresh token is required.");
+            Token = storedToken.Trim();
+        }
+
         public void Revoke(string reason, string? replacedByToken = null)
         {
             IsRevoked = true;

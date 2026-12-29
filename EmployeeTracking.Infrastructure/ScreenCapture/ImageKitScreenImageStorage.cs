@@ -63,19 +63,15 @@ namespace EmployeeTracking.Infrastructure.ScreenCapture
                 return null;
 
             using var signed = await _http.GetAsync(Sign(deliveryUrl), ct);
-            if (signed.IsSuccessStatusCode)
-                return await signed.Content.ReadAsByteArrayAsync(ct);
-
-            using var unsigned = await _http.GetAsync(deliveryUrl, ct);
-            if (!unsigned.IsSuccessStatusCode) return null;
-            return await unsigned.Content.ReadAsByteArrayAsync(ct);
+            if (!signed.IsSuccessStatusCode) return null;
+            return await signed.Content.ReadAsByteArrayAsync(ct);
         }
 
         private async Task<string?> ResolveDeliveryUrl(string storageKey, CancellationToken ct)
         {
             if (storageKey.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
                 || storageKey.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-                return storageKey;
+                return null;
 
             if (!storageKey.Contains('/'))
             {

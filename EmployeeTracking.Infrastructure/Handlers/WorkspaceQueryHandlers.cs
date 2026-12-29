@@ -73,7 +73,19 @@ namespace EmployeeTracking.Infrastructure.Handlers
 
         public async Task<IReadOnlyList<PresenceDto>> Handle(GetPresenceQuery request, CancellationToken ct)
         {
-            var employees = await _uow.Employees.GetAllAsync(ct);
+            IReadOnlyList<Employee> employees;
+            if (request.IsAdmin)
+            {
+                employees = await _uow.Employees.GetAllAsync(ct);
+            }
+            else
+            {
+                var visible = (await _uow.Employees.GetByManagerAsync(request.RequesterId, ct)).ToList();
+                var self = await _uow.Employees.GetByIdAsync(request.RequesterId, ct);
+                if (self is not null && visible.All(employee => employee.Id != self.Id))
+                    visible.Add(self);
+                employees = visible;
+            }
             var entries = await _uow.TimeEntries.GetSinceAsync(DateTimeOffset.UtcNow.AddDays(-3), ct);
             var byEmployee = entries.GroupBy(entry => entry.EmployeeId)
                 .ToDictionary(group => group.Key, group => group.ToList());

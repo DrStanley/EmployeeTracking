@@ -13,6 +13,10 @@ namespace EmployeeTracking.API.Extensions
                 : throw new UnauthorizedAccessException("Employee ID claim missing from token.");
         }
 
+        public static string GetUserId(this ClaimsPrincipal user)
+            => user.FindFirstValue(ClaimTypes.NameIdentifier)
+               ?? throw new UnauthorizedAccessException("User ID claim missing from token.");
+
         public static string GetRole(this ClaimsPrincipal user)
             => user.FindFirstValue(ClaimTypes.Role) ?? string.Empty;
     }

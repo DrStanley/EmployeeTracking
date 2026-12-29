@@ -1,4 +1,4 @@
 module.exports = {
-  production: true,
-  apiUrl: 'https://employee-tracking-api.runasp.net/api'
+  production: false,
+  apiUrl: 'https://localhost/api'
 };

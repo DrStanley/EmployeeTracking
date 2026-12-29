@@ -1,4 +1,5 @@
-﻿using EmployeeTracking.Application.DTOs;
+﻿using EmployeeTracking.API.Extensions;
+using EmployeeTracking.Application.DTOs;
 using EmployeeTracking.Application.Queries.GetPayrollReport;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -26,7 +27,11 @@ namespace EmployeeTracking.API.Controllers
         public async Task<IActionResult> Get(
             [FromQuery] Guid payPeriodId, CancellationToken ct)
             => Ok(await _mediator.Send(
-                new GetPayrollReportQuery(payPeriodId), ct));
+                new GetPayrollReportQuery(
+                    payPeriodId,
+                    User.GetEmployeeId(),
+                    User.IsInRole("Admin"),
+                    User.IsInRole("Manager")), ct));
 
         /// <summary>
         /// Generate or regenerate the payroll report for a pay period.

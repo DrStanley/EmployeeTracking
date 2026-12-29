@@ -17,6 +17,7 @@ import { ActivityService } from '../../core/services/activity.service';
 import { TimeEntryService } from '../../core/services/time-entry.service';
 import { AppUsageItem, activityRange, formatHours } from '../../core/models/activity.models';
 import { Presence, WeeklyHours } from '../../core/models/workspace.models';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-dashboard',
@@ -33,6 +34,8 @@ export class DashboardComponent implements OnInit {
   private readonly activityService = inject(ActivityService);
   private readonly timeEntry = inject(TimeEntryService);
   readonly formatHours = formatHours;
+  readonly desktopDownloadUrl = environment.desktopDownloadUrl;
+  readonly desktopDownloadName = environment.desktopDownloadName;
 
   loading = signal(true);
   ptoBalance = signal<PTOBalance | null>(null);

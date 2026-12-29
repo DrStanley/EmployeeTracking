@@ -83,8 +83,8 @@ namespace EmployeeTracking.Infrastructure.Migrations
 
                     b.Property<string>("DeviceSecret")
                         .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("nvarchar(128)");
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
 
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uniqueidentifier");
