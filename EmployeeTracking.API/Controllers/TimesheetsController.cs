@@ -26,7 +26,10 @@ namespace EmployeeTracking.API.Controllers
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Create(
             [FromBody] CreateTimesheetCommand command, CancellationToken ct)
-            => Ok(await _mediator.Send(command, ct));
+        {
+            var employeeId = User.IsInRole("Admin") ? command.EmployeeId : User.GetEmployeeId();
+            return Ok(await _mediator.Send(command with { EmployeeId = employeeId }, ct));
+        }
 
         /// <summary>Get a specific timesheet by employee and pay period.</summary>
         [HttpGet("{employeeId}/{payPeriodId}")]
@@ -35,7 +38,12 @@ namespace EmployeeTracking.API.Controllers
         public async Task<IActionResult> Get(
             Guid employeeId, Guid payPeriodId, CancellationToken ct)
             => Ok(await _mediator.Send(
-                new GetTimesheetQuery(employeeId, payPeriodId), ct));
+                new GetTimesheetQuery(
+                    employeeId,
+                    payPeriodId,
+                    User.GetEmployeeId(),
+                    User.IsInRole("Admin"),
+                    User.IsInRole("Manager")), ct));
 
         /// <summary>Submit a timesheet for manager approval.</summary>
         [HttpPost("{id}/submit")]

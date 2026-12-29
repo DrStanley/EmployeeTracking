@@ -48,6 +48,7 @@
 }
 
 .capture-note { margin: 12px 0; }
+.capture-note a { display: inline-block; margin-top: 6px; }
 .error-banner {
   background: var(--color-danger-light);
   color: var(--color-danger);

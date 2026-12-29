@@ -13,7 +13,7 @@ namespace EmployeeTracking.Application.Queries.Workspace
         DateTimeOffset From,
         DateTimeOffset To) : IRequest<WorkedHoursDto>;
 
-    public record GetPresenceQuery() : IRequest<IReadOnlyList<PresenceDto>>;
+    public record GetPresenceQuery(Guid RequesterId, bool IsAdmin, bool IsManager) : IRequest<IReadOnlyList<PresenceDto>>;
 
     public record GetEmployeeProfileQuery(Guid EmployeeId) : IRequest<EmployeeProfileDto>;
 

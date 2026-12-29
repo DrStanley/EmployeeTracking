@@ -22,6 +22,11 @@ namespace EmployeeTracking.Infrastructure.Handlers
                     "Timesheet", $"{request.EmployeeId}/{request.PayPeriodId}");
 
             var employee = await _uow.Employees.GetByIdAsync(timesheet.EmployeeId, ct)!;
+            var allowed = request.IsAdmin
+                || timesheet.EmployeeId == request.RequesterId
+                || (request.IsManager && employee?.ManagerId == request.RequesterId);
+            if (!allowed)
+                throw new Domain.Common.DomainException("You cannot view this timesheet.");
             var period = await _uow.PayPeriods.GetByIdAsync(timesheet.PayPeriodId, ct)!;
 
             var approvalDtos = new List<ApprovalActionDto>();

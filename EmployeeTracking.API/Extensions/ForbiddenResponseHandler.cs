@@ -1,7 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 using System.Text.Json;
 
 namespace EmployeeTracking.API.Extensions
@@ -24,34 +23,11 @@ namespace EmployeeTracking.API.Extensions
 
             if (authorizeResult.Forbidden)
             {
-                // Show all roles the user currently holds
-                var currentRoles = context.User.Claims
-                    .Where(c => c.Type == ClaimTypes.Role)
-                    .Select(c => c.Value)
-                    .ToList();
-
-                var currentRolesDisplay = currentRoles.Any()
-                    ? string.Join(", ", currentRoles)
-                    : "none";
-
-                // Extract required roles from endpoint metadata
-                var endpoint = context.GetEndpoint();
-                var authorizeAttr = endpoint?
-                    .Metadata
-                    .GetOrderedMetadata<AuthorizeAttribute>();
-
-                var requiredRoles = authorizeAttr?
-                    .Where(a => !string.IsNullOrWhiteSpace(a.Roles))
-                    .Select(a => a.Roles!)
-                    .FirstOrDefault() ?? "a permitted role";
-
                 var problem = new ProblemDetails
                 {
                     Status = StatusCodes.Status403Forbidden,
                     Title = "Access denied",
-                    Detail = $"Your role(s) '{currentRolesDisplay}' do not have " +
-                             $"permission to access this endpoint. " +
-                             $"Required: {requiredRoles}."
+                    Detail = "You do not have permission to access this endpoint."
                 };
 
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;

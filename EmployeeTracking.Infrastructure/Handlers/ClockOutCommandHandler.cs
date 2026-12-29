@@ -15,18 +15,21 @@ public class ClockOutCommandHandler : IRequestHandler<ClockOutCommand, ClockOutR
     private readonly IUnitOfWork _uow;
     private readonly ITimeEntryFactory _factory;
     private readonly ITimesheetCalculationService _calculator;
-    private readonly IAutoClockOutService _autoClockOut;
+        private readonly IAutoClockOutService _autoClockOut;
+        private readonly IAgentAttestationService _attestation;
 
     public ClockOutCommandHandler(
         IUnitOfWork uow,
         ITimeEntryFactory factory,
         ITimesheetCalculationService calculator,
-        IAutoClockOutService autoClockOut)
+        IAutoClockOutService autoClockOut,
+        IAgentAttestationService attestation)
     {
         _uow = uow;
         _factory = factory;
         _calculator = calculator;
         _autoClockOut = autoClockOut;
+        _attestation = attestation;
     }
 
     public async Task<ClockOutResponse> Handle(
@@ -59,6 +62,17 @@ public class ClockOutCommandHandler : IRequestHandler<ClockOutCommand, ClockOutR
 
         if (!hasOpenPunch)
             throw new DomainException("No open clock-in found. Please clock in first.");
+
+        if (request.SignedAt is null || string.IsNullOrWhiteSpace(request.DeviceId) || string.IsNullOrWhiteSpace(request.Signature))
+            throw new DomainException("Clock out requires EmpTrack Desktop to be running on this computer.");
+
+        await _attestation.VerifySignedRequestAsync(
+            request.EmployeeId,
+            request.DeviceId,
+            request.SignedAt,
+            request.Signature,
+            AgentSignature.ClockOutPayload(request.EmployeeId, request.DeviceId, request.SignedAt.Value),
+            ct);
 
         var openClockIn = await _uow.TimeEntries
             .GetLatestOpenClockInAsync(request.EmployeeId, ct)

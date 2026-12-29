@@ -7,6 +7,7 @@ import { apiErrorMessage } from '../../core/http/api-error';
 import { TimesheetService } from '../../core/services/timesheet.service';
 import { AuthStore } from '../../core/auth/auth.store';
 import { PayrollReport } from '../../core/models/payroll.models';
+import { csvCell } from '../../core/csv';
 import { PayPeriod } from '../../core/models/admin.models';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { LoadingSkeletonComponent } from '../../shared/components/loading-skeleton/loading-skeleton.component';
@@ -95,7 +96,7 @@ export class PayrollComponent implements OnInit {
       l.ptoHours, l.unpaidHours, l.totalPayableHours, l.timesheetStatus
     ]);
     const csv = [headers, ...rows]
-      .map(row => row.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','))
+      .map(row => row.map(cell => csvCell(cell)).join(','))
       .join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);

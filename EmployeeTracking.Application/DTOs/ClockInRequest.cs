@@ -29,7 +29,7 @@ namespace EmployeeTracking.Application.DTOs
         /// <summary>Challenge nonce signed by the desktop agent.</summary>
         string? Nonce = null,
 
-        /// <summary>HMAC signature from the registered desktop agent.</summary>
+        /// <summary>ECDSA signature from the registered desktop agent.</summary>
         string? Signature = null,
 
         /// <summary>UTC time when the desktop agent signed the challenge.</summary>

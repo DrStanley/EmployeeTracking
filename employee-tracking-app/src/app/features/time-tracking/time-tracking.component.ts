@@ -1,5 +1,6 @@
 import { Component, inject, signal, OnInit, OnDestroy, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { firstValueFrom, interval, Subscription } from 'rxjs';
 import { TimeEntryService } from '../../core/services/time-entry.service';
@@ -20,7 +21,7 @@ const STORAGE_KEYS = {
 @Component({
   selector: 'app-time-tracking',
   standalone: true,
-  imports: [CommonModule, MatIconModule],
+  imports: [CommonModule, RouterLink, MatIconModule],
   templateUrl: './time-tracking.component.html',
   styleUrl: './time-tracking.component.scss'
 })
@@ -90,11 +91,10 @@ export class TimeTrackingComponent implements OnInit, OnDestroy {
   private agentSub?: Subscription;
 
   private async refreshAgent(): Promise<void> {
-    const status = await this.localAgent.status();
-    this.agentStatus.set(status);
     const employeeId = this.auth.user()?.employeeId;
-    const sameAccount = !status?.employeeId || !employeeId
-      || status.employeeId.toLowerCase() === employeeId.toLowerCase();
+    const status = await this.localAgent.status(employeeId);
+    this.agentStatus.set(status);
+    const sameAccount = status?.sameAccount !== false;
     this.agentReady.set(!!status?.running && !!status.signedIn && !!status.registered && sameAccount);
   }
 
@@ -268,9 +268,31 @@ export class TimeTrackingComponent implements OnInit, OnDestroy {
     this.loading.set(true);
     this.errorMsg.set(null);
     this.notice.set(null);
+    await this.refreshAgent();
+    if (!this.agentReady()) {
+      this.errorMsg.set(this.agentMessage().replace('clocking in', 'clocking out'));
+      this.loading.set(false);
+      return;
+    }
+
+    let proof;
+    try {
+      proof = await this.localAgent.clockOutProof(this.auth.user()?.employeeId ?? '');
+    } catch (err) {
+      this.errorMsg.set(err instanceof Error ? err.message : 'EmpTrack Desktop could not sign this clock-out.');
+      this.loading.set(false);
+      return;
+    }
     const loc = await this.getLocation();
 
-    this.timeEntryService.clockOut({ source: this.source(), latitude: loc.lat, longitude: loc.lng })
+    this.timeEntryService.clockOut({
+      source: this.source(),
+      latitude: loc.lat,
+      longitude: loc.lng,
+      deviceId: proof.deviceId,
+      signature: proof.signature,
+      signedAt: proof.signedAt
+    })
       .subscribe({
         next: res => {
           this.notice.set(res.message?.includes('automatically')

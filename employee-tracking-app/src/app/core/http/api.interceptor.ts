@@ -14,7 +14,8 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
     : req.headers.set('Content-Type', 'application/json');
 
   const token = store.accessToken();
-  if (token) {
+  const apiRoot = environment.apiUrl.replace(/\/$/, '');
+  if (token && (url === apiRoot || url.startsWith(`${apiRoot}/`))) {
     headers = headers.set('Authorization', `Bearer ${token}`);
   }
 

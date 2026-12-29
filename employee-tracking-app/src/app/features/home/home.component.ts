@@ -3,6 +3,7 @@ import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthStore } from '../../core/auth/auth.store';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-home',
@@ -18,6 +19,8 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
   private statusTimer?: ReturnType<typeof setInterval>;
 
   readonly liveStatus = signal(0);
+  readonly desktopDownloadUrl = environment.desktopDownloadUrl;
+  readonly desktopDownloadName = environment.desktopDownloadName;
 
   readonly roles = [
     {
@@ -117,8 +120,8 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
 
   constructor() {
     inject(Title).setTitle('EmpTrack');
-    const access = sessionStorage.getItem('accessToken');
-    const refresh = localStorage.getItem('refreshToken');
+    const access = sessionStorage.getItem('accessToken') || localStorage.getItem('accessToken');
+    const refresh = sessionStorage.getItem('refreshToken') || localStorage.getItem('refreshToken');
     if (!access && !refresh) return;
     this.authStore.restoreSession();
     if (this.authStore.isAuthenticated() || refresh) {

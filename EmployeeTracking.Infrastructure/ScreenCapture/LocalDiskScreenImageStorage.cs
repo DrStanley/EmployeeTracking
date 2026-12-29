@@ -24,8 +24,12 @@ namespace EmployeeTracking.Infrastructure.ScreenCapture
 
         public async Task<byte[]?> ReadAsync(string storageKey, CancellationToken ct = default)
         {
-            var path = Path.Combine(_root, storageKey.Replace('/', Path.DirectorySeparatorChar));
-            if (!File.Exists(path)) return null;
+            if (string.IsNullOrWhiteSpace(storageKey) || storageKey.Contains("..", StringComparison.Ordinal))
+                return null;
+            var path = Path.GetFullPath(Path.Combine(_root, storageKey.Replace('/', Path.DirectorySeparatorChar)));
+            var root = Path.GetFullPath(_root);
+            if (!path.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
+                return null;
             return await File.ReadAllBytesAsync(path, ct);
         }
     }

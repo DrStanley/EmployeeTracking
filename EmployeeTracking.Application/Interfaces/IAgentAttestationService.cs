@@ -6,7 +6,14 @@ namespace EmployeeTracking.Application.Interfaces
     public interface IAgentAttestationService
     {
         Task<AgentRegisterResult> RegisterAsync(
-            Guid employeeId, string deviceId, string? hostname, string? platform, CancellationToken ct);
+            Guid employeeId,
+            string deviceId,
+            string? hostname,
+            string? platform,
+            string publicKey,
+            DateTimeOffset signedAt,
+            string signature,
+            CancellationToken ct);
 
         Task<ClockInChallengeDto> IssueChallengeAsync(Guid employeeId, CancellationToken ct);
 

@@ -154,7 +154,17 @@ h1 {
   margin-bottom: 28px;
 }
 
-.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  .btn mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
 
 .hero-points {
   list-style: none;
@@ -703,7 +713,7 @@ h1 {
 
   .float-chip { display: none; }
   .preview-stats strong { font-size: 15px; white-space: nowrap; }
-  .top-nav a:not(.btn) { display: none; }
+  .top-nav a:not(.btn):not(.download-nav) { display: none; }
   .section-head h2,
   .story-copy h2,
   .cta-copy h2 { font-size: 26px; }

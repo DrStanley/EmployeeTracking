@@ -5,15 +5,18 @@ namespace EmployeeTracking.Infrastructure.Services
 {
     public static class AgentSignature
     {
-        public static string CreateSecret()
-            => Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
-
         public static string FormatTimestamp(DateTimeOffset value)
             => value.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'");
+
+        public static string RegisterPayload(string deviceId, string publicKey, DateTimeOffset signedAt)
+            => $"register|{deviceId.Trim()}|{publicKey.Trim()}|{FormatTimestamp(signedAt)}";
 
         public static string ClockInPayload(
             Guid employeeId, string deviceId, Guid challengeId, string nonce, DateTimeOffset signedAt)
             => $"clock-in|{employeeId:D}|{deviceId.Trim()}|{challengeId:D}|{nonce.Trim()}|{FormatTimestamp(signedAt)}";
+
+        public static string ClockOutPayload(Guid employeeId, string deviceId, DateTimeOffset signedAt)
+            => $"clock-out|{employeeId:D}|{deviceId.Trim()}|{FormatTimestamp(signedAt)}";
 
         public static string HeartbeatPayload(
             Guid employeeId, string deviceId, DateTimeOffset signedAt, string? currentApp, bool idle)
@@ -31,25 +34,41 @@ namespace EmployeeTracking.Infrastructure.Services
         public static string ScreenPayload(Guid employeeId, string deviceId, DateTimeOffset signedAt)
             => $"screen|{employeeId:D}|{deviceId.Trim()}|{FormatTimestamp(signedAt)}";
 
-        public static string Sign(string secret, string payload)
+        public static bool IsPublicKey(string? publicKey)
         {
-            using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret));
-            return Convert.ToHexString(hmac.ComputeHash(Encoding.UTF8.GetBytes(payload))).ToLowerInvariant();
+            if (string.IsNullOrWhiteSpace(publicKey)) return false;
+            try
+            {
+                using var ecdsa = ECDsa.Create();
+                ecdsa.ImportSubjectPublicKeyInfo(Convert.FromBase64String(publicKey.Trim()), out _);
+                return ecdsa.KeySize == 256;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
-        public static bool Verify(string secret, string payload, string? signature)
+        public static bool Verify(string publicKey, string payload, string? signature)
         {
-            if (string.IsNullOrWhiteSpace(secret) || string.IsNullOrWhiteSpace(signature))
+            if (!IsPublicKey(publicKey) || string.IsNullOrWhiteSpace(signature))
                 return false;
 
-            var expected = Sign(secret, payload);
-            var actual = signature.Trim().ToLowerInvariant();
-            if (expected.Length != actual.Length)
+            try
+            {
+                using var ecdsa = ECDsa.Create();
+                ecdsa.ImportSubjectPublicKeyInfo(Convert.FromBase64String(publicKey.Trim()), out _);
+                var signatureBytes = Convert.FromBase64String(signature.Trim());
+                return ecdsa.VerifyData(
+                    Encoding.UTF8.GetBytes(payload),
+                    signatureBytes,
+                    HashAlgorithmName.SHA256,
+                    DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+            }
+            catch
+            {
                 return false;
-
-            return CryptographicOperations.FixedTimeEquals(
-                Encoding.UTF8.GetBytes(expected),
-                Encoding.UTF8.GetBytes(actual));
+            }
         }
     }
 }

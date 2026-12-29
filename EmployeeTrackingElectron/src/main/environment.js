@@ -1,9 +1,13 @@
+const { app } = require('electron');
+
 function isProduction() {
-  return true;
+  return app.isPackaged;
 }
 
 function loadEnvironment() {
-  return require('../environments/environment.prod');
+  return isProduction()
+    ? require('../environments/environment.prod')
+    : require('../environments/environment');
 }
 
 module.exports = { loadEnvironment, isProduction };

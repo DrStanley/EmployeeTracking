@@ -1,0 +1,55 @@
+<div class="page-content">
+  <div class="page-head">
+    <h1>Guide</h1>
+    <p class="text-secondary">How each page works, and how to connect EmpTrack Desktop so you can clock in.</p>
+  </div>
+
+  @if (canClock()) {
+    <section class="card desktop-card" id="desktop">
+      <div class="desktop-head">
+        <div>
+          <h2>Connect EmpTrack Desktop</h2>
+          <p class="text-secondary">Clock in needs the desktop app on this same computer. The website alone cannot clock you in.</p>
+        </div>
+        <span class="status-pill" [class.ready]="desktopReady()">{{ desktopReady() ? 'Connected' : 'Not connected' }}</span>
+      </div>
+
+      <p class="desktop-status" [class.ready]="desktopReady()">{{ desktopMessage() }}</p>
+
+      <ol class="steps">
+        <li>Open EmpTrack Desktop on the computer you will use for work. Keep it running. Closing the window leaves it in the tray.</li>
+        <li>Sign in to EmpTrack Desktop with the same email and password you use here. Employee and Manager accounts can clock in. Admin accounts cannot.</li>
+        <li>Wait until this page says Connected. The desktop app talks to the website on this computer only.</li>
+        <li>Open Time Tracking and choose Clock In. You can also clock in from EmpTrack Desktop after it is signed in.</li>
+        <li>Leave EmpTrack Desktop running while you are clocked in. If it stops, the website clocks you out.</li>
+      </ol>
+
+      <div class="desktop-actions">
+        <button type="button" class="btn btn-secondary" (click)="refreshDesktop(true)" [disabled]="checking()">
+          {{ checking() ? 'Checking…' : 'Check connection' }}
+        </button>
+        <a class="btn btn-primary" routerLink="/time-tracking">Open Time Tracking</a>
+      </div>
+    </section>
+  } @else {
+    <section class="card desktop-card" id="desktop">
+      <h2>EmpTrack Desktop</h2>
+      <p class="text-secondary">Employees and managers must run EmpTrack Desktop on their own computer and sign in with the same account before they can clock in. The website cannot clock them in without that desktop app.</p>
+    </section>
+  }
+
+  <section class="pages">
+    <h2>Pages</h2>
+    <div class="page-grid">
+      @for (page of visiblePages(); track page.route) {
+        <a class="card page-card" [routerLink]="page.route">
+          <mat-icon>{{ page.icon }}</mat-icon>
+          <div>
+            <h3>{{ page.title }}</h3>
+            <p>{{ page.summary }}</p>
+          </div>
+        </a>
+      }
+    </div>
+  </section>
+</div>

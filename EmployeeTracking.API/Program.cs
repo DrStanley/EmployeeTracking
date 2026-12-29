@@ -22,8 +22,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Resend;
+using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using System.Threading.RateLimiting;
+
+JwtSecurityTokenHandler.DefaultInboundClaimTypeMap.Clear();
+JwtSecurityTokenHandler.DefaultOutboundClaimTypeMap.Clear();
+JwtSecurityTokenHandler.DefaultMapInboundClaims = false;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -61,7 +66,9 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(opts =>
 .AddDefaultTokenProviders();
 
 // ── JWT Authentication 
-var jwtKey = builder.Configuration["Jwt:Key"]!;
+var jwtKey = builder.Configuration["Jwt:Key"];
+if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < 32)
+    throw new InvalidOperationException("Jwt:Key is missing. Set it with user secrets or environment variables.");
 builder.Services.AddAuthentication(opts =>
 {
     opts.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -78,7 +85,7 @@ builder.Services.AddAuthentication(opts =>
         ValidIssuer = builder.Configuration["Jwt:Issuer"],
         ValidAudience = builder.Configuration["Jwt:Audience"],
         IssuerSigningKey = new SymmetricSecurityKey(
-                                       Encoding.UTF8.GetBytes(jwtKey)),
+                                       Encoding.UTF8.GetBytes(jwtKey!)),
         // Prevent clock skew from rejecting valid tokens
         ClockSkew = TimeSpan.Zero
     };
@@ -88,10 +95,6 @@ builder.Services.AddAuthentication(opts =>
         OnChallenge = async ctx =>
         {
             ctx.HandleResponse();
-
-            // Log the exact reason so you can see it in the console
-            var reason = ctx.AuthenticateFailure?.Message ?? "Unknown";
-            Console.WriteLine($"[JWT 401] {reason}");
 
             var problem = new ProblemDetails
             {
@@ -121,13 +124,6 @@ builder.Services.AddAuthentication(opts =>
             ctx.Response.ContentType = "application/problem+json";
 
             await ctx.Response.WriteAsJsonAsync(problem);
-        },
-
-        // Add this — logs exactly why token validation failed
-        OnAuthenticationFailed = ctx =>
-        {
-            Console.WriteLine($"[JWT Auth Failed] {ctx.Exception.Message}");
-            return Task.CompletedTask;
         }
     };
 });
@@ -135,23 +131,27 @@ builder.Services.AddAuthentication(opts =>
 
 builder.Services.AddRateLimiter(opts =>
 {
-    // Strict limit on auth endpoints — 5 requests per minute per IP
-    opts.AddFixedWindowLimiter("auth", o =>
-    {
-        o.PermitLimit = 5;
-        o.Window = TimeSpan.FromMinutes(1);
-        o.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-        o.QueueLimit = 0;
-    });
+    opts.AddPolicy("auth", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 8,
+                Window = TimeSpan.FromMinutes(1),
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                QueueLimit = 0
+            }));
 
-    // General API limit — 100 requests per minute per IP
-    opts.AddFixedWindowLimiter("api", o =>
-    {
-        o.PermitLimit = 100;
-        o.Window = TimeSpan.FromMinutes(1);
-        o.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-        o.QueueLimit = 2;
-    });
+    opts.AddPolicy("api", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 120,
+                Window = TimeSpan.FromMinutes(1),
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                QueueLimit = 2
+            }));
 
     opts.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 });
@@ -285,10 +285,22 @@ builder.Services.AddSwaggerGen(c =>
 builder.Services.AddControllers();
 builder.Services.AddAuthorization();
 
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+        | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 var app = builder.Build();
+app.UseForwardedHeaders();
 app.UseRateLimiter();
-app.UseSwagger();
-app.UseSwaggerUI();
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
 
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
@@ -299,7 +311,7 @@ app.UseCors("AllowFrontend");
 app.UseAuthentication();
 app.UseMiddleware<AccountStatusMiddleware>();
 app.UseAuthorization();
-app.MapControllers();
+app.MapControllers().RequireRateLimiting("api");
 const string apiRunningPage = """
 <!DOCTYPE html>
 <html lang="en">
@@ -451,12 +463,7 @@ AND u.Id NOT IN (SELECT ur.UserId FROM AspNetUserRoles ur INNER JOIN AspNetRoles
     var email = app.Configuration["SuperAdmin:Email"];
     var password = app.Configuration["SuperAdmin:Password"];
     if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
-    {
-        if (!app.Environment.IsDevelopment())
-            return;
-        email = "superadmin@demo.local";
-        password = "SuperAdmin123!";
-    }
+        return;
 
     var superAdmin = await userManager.FindByEmailAsync(email);
     if (superAdmin is null)

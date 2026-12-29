@@ -148,7 +148,9 @@ namespace EmployeeTracking.API.Controllers
                 Source: TimeEntrySource.WebApp,
                 Latitude: request.Latitude,
                 Longitude: request.Longitude,
-                DeviceId: request.DeviceId), ct));
+                DeviceId: request.DeviceId,
+                Signature: request.Signature,
+                SignedAt: request.SignedAt), ct));
 
         /// <summary>Get the current clock status for the authenticated employee.</summary>
         [HttpGet("clock-status")]
@@ -185,7 +187,10 @@ namespace EmployeeTracking.API.Controllers
         [HttpGet("presence")]
         [Authorize(Roles = "Manager,Admin")]
         public async Task<IActionResult> Presence(CancellationToken ct)
-            => Ok(await _mediator.Send(new GetPresenceQuery(), ct));
+            => Ok(await _mediator.Send(new GetPresenceQuery(
+                User.GetEmployeeId(),
+                User.IsInRole("Admin"),
+                User.IsInRole("Manager")), ct));
 
         /// <summary>Get today's time entries for the authenticated employee.</summary>
         [HttpGet("today")]

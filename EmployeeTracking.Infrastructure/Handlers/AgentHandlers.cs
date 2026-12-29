@@ -12,7 +12,14 @@ namespace EmployeeTracking.Infrastructure.Handlers
 
         public Task<AgentRegisterResult> Handle(RegisterAgentCommand request, CancellationToken ct)
             => _attestation.RegisterAsync(
-                request.EmployeeId, request.DeviceId, request.Hostname, request.Platform, ct);
+                request.EmployeeId,
+                request.DeviceId,
+                request.Hostname,
+                request.Platform,
+                request.PublicKey,
+                request.SignedAt,
+                request.Signature,
+                ct);
     }
 
     public class IssueClockInChallengeHandler : IRequestHandler<IssueClockInChallengeCommand, ClockInChallengeDto>

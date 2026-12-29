@@ -1,6 +1,7 @@
 ﻿using EmployeeTracking.Application.Commands.Auth;
 using EmployeeTracking.Application.Interfaces;
 using EmployeeTracking.Domain.Common;
+using EmployeeTracking.Infrastructure.Services;
 using MediatR;
 
 namespace EmployeeTracking.Infrastructure.Handlers
@@ -23,8 +24,12 @@ namespace EmployeeTracking.Infrastructure.Handlers
             using var bypass = _tenant.IsSuperAdmin ? _tenant.BeginBypass() : null;
 
             var token = await _uow.RefreshTokens
-                .GetByTokenAsync(request.RefreshToken, ct)
-                ?? throw new NotFoundException("RefreshToken", request.RefreshToken);
+                .GetByTokenAsync(TokenHasher.Hash(request.RefreshToken), ct)
+                ?? await _uow.RefreshTokens.GetByTokenAsync(request.RefreshToken, ct)
+                ?? throw new NotFoundException("RefreshToken", "current session");
+
+            if (!string.Equals(token.UserId, request.UserId, StringComparison.Ordinal))
+                throw new DomainException("You can only sign out of your own session.");
 
             if (!token.IsActive)
                 throw new DomainException(

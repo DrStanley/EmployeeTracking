@@ -3,6 +3,7 @@
 namespace EmployeeTracking.Application.Commands.Auth
 {
     public record RevokeTokenCommand(
-        string RefreshToken
+        string RefreshToken,
+        string UserId
     ) : IRequest<Unit>;
 }

@@ -1,9 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, Subscription } from 'rxjs';
-import { environment } from '../../../environments/environment';
-import { AuthStore } from '../auth/auth.store';
-import { ActivityService } from './activity.service';
 
 const APP_ROUTES: Array<[string, string]> = [
   ['/admin/overtime-rules', 'Overtime Rules'],
@@ -28,8 +25,6 @@ const APP_ROUTES: Array<[string, string]> = [
 @Injectable({ providedIn: 'root' })
 export class ActivityTrackerService {
   private readonly router = inject(Router);
-  private readonly activity = inject(ActivityService);
-  private readonly store = inject(AuthStore);
 
   private started = false;
   private paused = false;
@@ -80,16 +75,9 @@ export class ActivityTrackerService {
     const startedAt = this.cursor;
     const endedAt = new Date();
     const seconds = (endedAt.getTime() - startedAt.getTime()) / 1000;
-    if (seconds < 5) return;
-
-    const appName = this.currentApp;
     this.cursor = endedAt;
-    this.activity.record({
-      appName,
-      startedAt: startedAt.toISOString(),
-      endedAt: endedAt.toISOString(),
-      source: 'System'
-    }, true).subscribe({ error: () => { /* keep the page usable if a flush fails */ } });
+    if (seconds < 5) return;
+    // Desktop agent records signed system activity. The browser cannot sign those events.
   }
 
   private readonly onVisibility = (): void => {
@@ -111,25 +99,7 @@ export class ActivityTrackerService {
     this.paused = true;
     if ((endedAt.getTime() - startedAt.getTime()) / 1000 < 5) return;
 
-    const token = this.store.accessToken();
-    if (!token) return;
-
-    const body = JSON.stringify({
-      appName: this.currentApp,
-      startedAt: startedAt.toISOString(),
-      endedAt: endedAt.toISOString(),
-      source: 'System'
-    });
-
-    fetch(`${environment.apiUrl}/activity`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`
-      },
-      body,
-      keepalive: true
-    }).catch(() => { /* tab is closing */ });
+    // Desktop agent records signed system activity.
   };
 
   private appNameFor(url: string): string | null {

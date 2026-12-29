@@ -34,14 +34,14 @@ namespace EmployeeTracking.Domain.Entities
             };
         }
 
-        public void BindSecret(string secret)
+        public void BindSecret(string publicKey)
         {
-            if (string.IsNullOrWhiteSpace(secret) || secret.Trim().Length < 32)
-                throw new DomainException("Device secret is required.");
-            DeviceSecret = secret.Trim();
+            if (string.IsNullOrWhiteSpace(publicKey) || publicKey.Trim().Length < 80)
+                throw new DomainException("Device public key is required.");
+            DeviceSecret = publicKey.Trim();
         }
 
-        public bool HasSecret => !string.IsNullOrWhiteSpace(DeviceSecret);
+        public bool HasSecret => !string.IsNullOrWhiteSpace(DeviceSecret) && DeviceSecret.Length >= 80;
 
         public void Touch(string hostname, string platform, string? currentApp, bool idle)
         {

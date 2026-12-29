@@ -1,5 +1,6 @@
 {
-  "name": "employee-tracking-electron",
+  "name": "emptrack-desktop",
+  "productName": "EmpTrack Desktop",
   "version": "1.0.0",
   "description": "EmpTrack desktop agent for clock-in, screen snapshots, and app hours",
   "main": "src/main/main.js",
@@ -9,9 +10,42 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron .",
-    "start:prod": "electron ."
+    "start:prod": "electron .",
+    "dist": "node scripts/write-icon.js && electron-builder --win nsis --x64 && node scripts/copy-installer.js"
+  },
+  "build": {
+    "appId": "com.emptrack.desktop",
+    "productName": "EmpTrack Desktop",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "scripts/foreground.ps1",
+      "config.json",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "scripts/**/*"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "EmpTrack-Desktop-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "EmpTrack Desktop",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   },
   "devDependencies": {
-    "electron": "^33.3.1"
+    "electron": "^33.3.1",
+    "electron-builder": "^25.1.8"
   }
 }

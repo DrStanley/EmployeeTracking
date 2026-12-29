@@ -32,6 +32,8 @@ namespace EmployeeTracking.Infrastructure.Handlers
 
             if (request.Source == AppUsageSource.System)
                 await RequireSignedSystemSessionAsync(request, ct);
+            else
+                RequireManualSession(request);
 
             var existing = await _uow.AppUsage.FindDuplicateAsync(
                 request.EmployeeId,
@@ -55,6 +57,14 @@ namespace EmployeeTracking.Infrastructure.Handlers
             await _uow.SaveChangesAsync(ct);
 
             return new RecordAppUsageResult(session.Id, session.DurationHours);
+        }
+
+        private static void RequireManualSession(RecordAppUsageCommand request)
+        {
+            if (request.EndedAt - request.StartedAt > TimeSpan.FromHours(12))
+                throw new DomainException("Manual activity cannot cover more than 12 hours.");
+            if (request.EndedAt > DateTimeOffset.UtcNow.AddMinutes(2))
+                throw new DomainException("Manual activity cannot end in the future.");
         }
 
         private async Task RequireSignedSystemSessionAsync(RecordAppUsageCommand request, CancellationToken ct)

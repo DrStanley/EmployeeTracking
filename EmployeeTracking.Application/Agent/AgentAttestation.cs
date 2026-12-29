@@ -14,11 +14,14 @@ namespace EmployeeTracking.Application.Agent
         Guid EmployeeId,
         string DeviceId,
         string? Hostname,
-        string? Platform) : IRequest<AgentRegisterResult>;
+        string? Platform,
+        string PublicKey,
+        DateTimeOffset SignedAt,
+        string Signature) : IRequest<AgentRegisterResult>;
 
     public record IssueClockInChallengeCommand(Guid EmployeeId) : IRequest<ClockInChallengeDto>;
 
-    public record AgentRegisterResult(string DeviceId, string DeviceSecret);
+    public record AgentRegisterResult(string DeviceId);
 
     public record ClockInChallengeDto(Guid ChallengeId, string Nonce, DateTimeOffset ExpiresAt);
 

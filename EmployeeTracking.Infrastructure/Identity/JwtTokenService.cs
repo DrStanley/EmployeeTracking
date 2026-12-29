@@ -60,30 +60,34 @@ namespace EmployeeTracking.Infrastructure.Identity
 
         public ClaimsPrincipal? GetPrincipalFromExpiredToken(string token)
         {
+            var issuer = _config["Jwt:Issuer"];
+            var audience = _config["Jwt:Audience"];
             var key = new SymmetricSecurityKey(
                 Encoding.UTF8.GetBytes(_config["Jwt:Key"]!));
 
             var parameters = new TokenValidationParameters
             {
-                ValidateIssuer = true,
+                ValidateIssuer = false,
                 ValidateAudience = true,
-                ValidateLifetime = false, // allow expired tokens here
+                ValidateLifetime = false,
                 ValidateIssuerSigningKey = true,
-                ValidIssuer = _config["Jwt:Issuer"],
-                ValidAudience = _config["Jwt:Audience"],
-                IssuerSigningKey = key
+                ValidAudience = audience,
+                IssuerSigningKey = key,
+                NameClaimType = ClaimTypes.Name,
+                RoleClaimType = ClaimTypes.Role
             };
 
             try
             {
-                var principal = new JwtSecurityTokenHandler()
-                    .ValidateToken(token, parameters, out var validatedToken);
+                if (!string.Equals(ReadClaim(token, "iss"), issuer, StringComparison.Ordinal)
+                    || !string.Equals(ReadClaim(token, "aud"), audience, StringComparison.Ordinal))
+                    return null;
 
-                // Make sure it was signed with HmacSha256
+                var handler = new JwtSecurityTokenHandler { MapInboundClaims = false };
+                var principal = handler.ValidateToken(token, parameters, out var validatedToken);
+
                 if (validatedToken is not JwtSecurityToken jwt ||
-                    !jwt.Header.Alg.Equals(
-                        SecurityAlgorithms.HmacSha256,
-                        StringComparison.InvariantCultureIgnoreCase))
+                    !jwt.Header.Alg.Equals(SecurityAlgorithms.HmacSha256, StringComparison.InvariantCultureIgnoreCase))
                     return null;
 
                 return principal;
@@ -92,6 +96,20 @@ namespace EmployeeTracking.Infrastructure.Identity
             {
                 return null;
             }
+        }
+
+        private static string? ReadClaim(string token, string name)
+        {
+            var parts = token.Split('.');
+            if (parts.Length < 2) return null;
+            var payload = parts[1].Replace('-', '+').Replace('_', '/');
+            switch (payload.Length % 4)
+            {
+                case 2: payload += "=="; break;
+                case 3: payload += "="; break;
+            }
+            using var doc = System.Text.Json.JsonDocument.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(payload)));
+            return doc.RootElement.TryGetProperty(name, out var value) ? value.GetString() : null;
         }
     }
 }

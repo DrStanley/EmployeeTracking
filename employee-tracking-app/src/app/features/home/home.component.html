@@ -15,6 +15,7 @@
       <a href="#features">Features</a>
       <a href="#how-it-works">How it works</a>
       <a href="#who">Who it’s for</a>
+      <a class="download-nav" [href]="desktopDownloadUrl" [attr.download]="desktopDownloadName">Download app</a>
       <a routerLink="/login" class="btn btn-primary btn-sm">Sign in</a>
     </nav>
   </header>
@@ -24,11 +25,15 @@
       <p class="eyebrow">For employees, managers, and admins</p>
       <h1>Hours, time off, and who is working. In one place.</h1>
       <p class="lead">
-        Clock in on your entire screen, follow your shift, and request time off. The screen review runs after you clock
-        out. Managers see who is working, approve timesheets and PTO, and keep payroll tied to the hours that were accepted.
+        Clock in on your entire screen, follow your shift, and request time off. Clock-in needs EmpTrack Desktop running
+        on the same computer. The screen review runs after you clock out. Managers see who is working, approve timesheets
+        and PTO, and keep payroll tied to the hours that were accepted.
       </p>
       <div class="hero-actions">
         <a routerLink="/login" class="btn btn-primary btn-lg">Sign in</a>
+        <a [href]="desktopDownloadUrl" [attr.download]="desktopDownloadName" class="btn btn-secondary btn-lg">
+          <mat-icon>download</mat-icon> Download desktop app
+        </a>
       </div>
       <ul class="hero-points">
         <li><mat-icon>check_circle</mat-icon> Entire-screen clock-in</li>
@@ -199,9 +204,10 @@
     <div class="cta-copy">
       <p class="eyebrow">Ready when the next shift starts</p>
       <h2>Sign in to clock hours. Your company admin adds your account.</h2>
-      <p>EmpTrack keeps the workday, the review, and time off in the same place for employees, managers, and admins.</p>
+      <p>EmpTrack keeps the workday, the review, and time off in the same place for employees, managers, and admins. Install EmpTrack Desktop on the work computer before you clock in.</p>
       <div class="hero-actions">
         <a routerLink="/login" class="btn btn-primary btn-lg">Sign in</a>
+        <a [href]="desktopDownloadUrl" [attr.download]="desktopDownloadName" class="btn btn-secondary btn-lg">Download desktop app</a>
       </div>
     </div>
   </section>
@@ -210,6 +216,7 @@
     <span>EmpTrack · Hours, time off, and who is working</span>
     <div class="foot-links">
       <a href="#features">Features</a>
+      <a [href]="desktopDownloadUrl" [attr.download]="desktopDownloadName">Download desktop app</a>
       <a routerLink="/login">Sign in</a>
     </div>
   </footer>

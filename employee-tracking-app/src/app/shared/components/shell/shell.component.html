@@ -101,6 +101,9 @@
         </div>
         }
         <app-notification-bell></app-notification-bell>
+        <a class="icon-btn" routerLink="/guide" aria-label="Open guide" title="Guide">
+          <span class="material-icons">help_outline</span>
+        </a>
         <button class="icon-btn" (click)="toggleDarkMode()"
           [attr.aria-label]="darkMode() ? 'Switch to light mode' : 'Switch to dark mode'">
           <span class="material-icons">{{ darkMode() ? 'light_mode' : 'dark_mode' }}</span>
