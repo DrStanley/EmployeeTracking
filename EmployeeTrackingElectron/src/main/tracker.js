@@ -6,6 +6,7 @@ const store = require('./store');
 const system = require('./system');
 const { createZip } = require('./zip');
 const { loadEnvironment } = require('./environment');
+const { osUtcOffsetMinutes } = require('./local-clock');
 
 function loadConfig() {
   try {
@@ -67,7 +68,8 @@ class Tracker {
       frameCount: this.frameCount,
       idle: this.idle,
       queued: (saved.queue || []).length,
-      canTrack: this.canTrack()
+      canTrack: this.canTrack(),
+      windowsOffsetMinutes: osUtcOffsetMinutes()
     };
   }
 
@@ -434,8 +436,11 @@ class Tracker {
 
     try {
       await api.recordActivity(session);
-    } catch {
+      if (this.error && this.error.startsWith('App activity is queued')) this.error = null;
+    } catch (err) {
       this.enqueue({ type: 'activity', payload: session });
+      this.error = `App activity is queued until EmpTrack Desktop can save it. ${err.message}`;
+      this.emit();
     }
 
     if (restart && this.clockStatus === 'clocked-in') {

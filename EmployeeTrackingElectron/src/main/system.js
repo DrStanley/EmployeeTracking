@@ -1,7 +1,17 @@
+const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
 const { app, powerMonitor, screen, desktopCapturer } = require('electron');
+
+function foregroundScriptPath() {
+  const candidates = [
+    path.join(process.resourcesPath || '', 'app.asar.unpacked', 'scripts', 'foreground.ps1'),
+    path.join(`${app.getAppPath()}.unpacked`, 'scripts', 'foreground.ps1'),
+    path.join(app.getAppPath(), 'scripts', 'foreground.ps1')
+  ];
+  return candidates.find(file => file && fs.existsSync(file)) || candidates[candidates.length - 1];
+}
 
 function deviceInfo(deviceId) {
   return {
@@ -27,7 +37,7 @@ function mapAppName(name) {
 
 function foregroundApp() {
   if (process.platform === 'win32') {
-    const script = path.join(app.getAppPath(), 'scripts', 'foreground.ps1');
+    const script = foregroundScriptPath();
     return new Promise(resolve => {
       execFile(
         'powershell.exe',

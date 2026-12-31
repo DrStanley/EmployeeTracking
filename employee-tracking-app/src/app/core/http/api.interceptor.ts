@@ -17,6 +17,10 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
   const apiRoot = environment.apiUrl.replace(/\/$/, '');
   if (token && (url === apiRoot || url.startsWith(`${apiRoot}/`))) {
     headers = headers.set('Authorization', `Bearer ${token}`);
+    const impersonation = store.impersonation();
+    if (impersonation && !url.includes('/auth/')) {
+      headers = headers.set('X-Impersonate-User', impersonation.userId);
+    }
   }
 
   return next(req.clone({ url, headers }));

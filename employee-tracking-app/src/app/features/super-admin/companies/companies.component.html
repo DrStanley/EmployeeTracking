@@ -1,8 +1,8 @@
 <div class="page-content">
-  <div class="flex justify-between items-center" style="margin-bottom: 24px;">
+  <div class="page-head">
     <div>
       <h1>Companies</h1>
-      <p class="text-secondary">Create a company, then add the admin who will manage that company's people and records.</p>
+      <p class="text-secondary">Open a company to review people, admins, setup checks, and support sessions.</p>
     </div>
     <button class="btn btn-primary" (click)="openCreate()">
       <mat-icon>add_business</mat-icon> Add company
@@ -13,68 +13,79 @@
     <div class="error-banner">{{ errorMsg() }}</div>
   }
 
+  @if (checks().length) {
+    <section class="card checks-card">
+      <div class="section-head">
+        <h2>Application checks</h2>
+        <button class="btn btn-ghost btn-sm" type="button" (click)="load()">Refresh</button>
+      </div>
+      <div class="check-grid">
+        @for (check of checks(); track check.name) {
+          <div class="check-item">
+            <span class="badge" [ngClass]="checkClass(check.status)">{{ check.status }}</span>
+            <div>
+              <strong>{{ check.name }}</strong>
+              <p>{{ check.detail }}</p>
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+  }
+
   @if (loading()) {
     <app-loading-skeleton type="card"></app-loading-skeleton>
   } @else if (companies().length === 0) {
     <app-empty-state icon="apartment" title="No companies yet" message="Create a company to start assigning an admin."></app-empty-state>
   } @else {
-    <div class="card table-wrap">
-      <table class="lines-table">
-        <thead>
-          <tr>
-            <th>Company</th>
-            <th>Status</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (company of companies(); track company.id) {
-            <tr>
-              <td>{{ company.name }}</td>
-              <td>{{ company.isActive ? 'Active' : 'Inactive' }}</td>
-              <td>
-                <button class="btn btn-secondary" type="button" (click)="openAdmin(company)">Add admin</button>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+    <div class="company-grid">
+      @for (company of companies(); track company.id) {
+        <a class="card company-card" [routerLink]="['/companies', company.id]">
+          <div class="company-card-head">
+            <div>
+              <h2>{{ company.name }}</h2>
+              <p class="text-secondary">Created {{ company.createdAt | date:'mediumDate' }}</p>
+            </div>
+            <span class="badge" [class.badge-green]="company.isActive" [class.badge-red]="!company.isActive">
+              {{ company.isActive ? 'Active' : 'Suspended' }}
+            </span>
+          </div>
+          <div class="company-stats">
+            <div>
+              <span>Employees</span>
+              <strong>{{ company.employeeCount }}</strong>
+            </div>
+            <div>
+              <span>Admins</span>
+              <strong>{{ company.adminCount }}</strong>
+            </div>
+            <div>
+              <span>Accounts</span>
+              <strong>{{ company.userCount }}</strong>
+            </div>
+          </div>
+          <span class="open-link">View company</span>
+        </a>
+      }
     </div>
   }
 
   @if (showCompanyForm()) {
-    <div class="card form-card">
-      <h2>New company</h2>
-      @if (formError()) { <div class="error-banner">{{ formError() }}</div> }
-      <form [formGroup]="companyForm" (ngSubmit)="saveCompany()">
-        <label>Company name</label>
-        <input formControlName="name" />
-        <div class="form-actions">
-          <button class="btn btn-secondary" type="button" (click)="showCompanyForm.set(false)">Cancel</button>
-          <button class="btn btn-primary" type="submit">Create company</button>
+    <div class="overlay" (click)="showCompanyForm.set(false)">
+      <div class="slide-panel" (click)="$event.stopPropagation()">
+        <div class="panel-head">
+          <h3>New company</h3>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="showCompanyForm.set(false)"><mat-icon>close</mat-icon></button>
         </div>
-      </form>
-    </div>
-  }
-
-  @if (adminCompany(); as company) {
-    <div class="card form-card">
-      <h2>Add admin for {{ company.name }}</h2>
-      @if (formError()) { <div class="error-banner">{{ formError() }}</div> }
-      <form [formGroup]="adminForm" (ngSubmit)="saveAdmin()">
-        <label>First name</label>
-        <input formControlName="firstName" />
-        <label>Last name</label>
-        <input formControlName="lastName" />
-        <label>Email</label>
-        <input formControlName="email" type="email" />
-        <label>Password</label>
-        <input formControlName="password" type="password" />
-        <div class="form-actions">
-          <button class="btn btn-secondary" type="button" (click)="adminCompany.set(null)">Cancel</button>
-          <button class="btn btn-primary" type="submit">Add admin</button>
-        </div>
-      </form>
+        <form [formGroup]="companyForm" (ngSubmit)="saveCompany()" class="panel-form">
+          @if (formError()) { <div class="error-banner">{{ formError() }}</div> }
+          <div class="field">
+            <label>Company name</label>
+            <input formControlName="name" class="input" />
+          </div>
+          <button class="btn btn-primary btn-full" type="submit">Create company</button>
+        </form>
+      </div>
     </div>
   }
 </div>

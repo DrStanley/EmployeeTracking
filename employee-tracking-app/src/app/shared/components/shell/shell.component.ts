@@ -140,6 +140,11 @@ export class ShellComponent implements OnDestroy {
     document.documentElement.setAttribute('data-theme', this.darkMode() ? 'dark' : 'light');
   }
 
+  stopImpersonation(): void {
+    this.store.stopImpersonation();
+    this.router.navigate(['/companies']);
+  }
+
   confirmLogout(): void {
     const ref = this.dialog.open(ConfirmDialogComponent, {
       data: {

@@ -63,6 +63,20 @@ namespace EmployeeTracking.Tests.Unit.Infrastructure
         }
 
         [Fact]
+        public async Task ReadOnlySession_CannotSaveCompanyData()
+        {
+            var companyId = Guid.NewGuid();
+            var tenant = new FakeTenantContext { CompanyId = companyId, IsReadOnly = true };
+            await using var db = CreateContext(tenant);
+            db.Employees.Add(CreateEmployee("A-1", "a@test.com", companyId));
+
+            var act = async () => await db.SaveChangesAsync();
+
+            await act.Should().ThrowAsync<DomainException>()
+                .WithMessage("*read-only*");
+        }
+
+        [Fact]
         public async Task SuperAdmin_CannotReadCompanyOperationalData()
         {
             var tenant = new FakeTenantContext();

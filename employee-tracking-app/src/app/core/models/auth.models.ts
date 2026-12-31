@@ -41,8 +41,21 @@ export interface CurrentUser {
   roles: string[];
 }
 
+export interface ImpersonationSession {
+  userId: string;
+  email: string;
+  fullName: string;
+  employeeId: string;
+  companyId: string;
+  companyName: string;
+  roles: string[];
+  accountStatus: string;
+}
+
 export interface AuthState {
   user: CurrentUser | null;
+  sessionUser: CurrentUser | null;
+  impersonation: ImpersonationSession | null;
   accessToken: string | null;
   refreshToken: string | null;
   isLoading: boolean;

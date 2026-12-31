@@ -30,7 +30,7 @@ export class GuideComponent implements OnInit, OnDestroy {
 
   readonly pages: GuidePage[] = [
     { title: 'Dashboard', route: '/dashboard', icon: 'grid_view', summary: 'See today’s clock status, weekly hours, and recent activity.' },
-    { title: 'Activity', route: '/activity', icon: 'apps', summary: 'Compare app hours with the time you clocked. You can also log time in other apps.' },
+    { title: 'Activity', route: '/activity', icon: 'apps', summary: 'Review the apps EmpTrack Desktop recorded while people were clocked in.' },
     { title: 'Time Tracking', route: '/time-tracking', icon: 'schedule', roles: ['Employee', 'Manager'], summary: 'Clock in, take breaks, and clock out. Clock in works only when EmpTrack Desktop is connected on this computer.' },
     { title: 'Schedule', route: '/schedule', icon: 'event_note', roles: ['Employee', 'Manager'], summary: 'See the week you are assigned, including days off.' },
     { title: 'Calendar', route: '/calendar', icon: 'calendar_month', summary: 'View approved time off and company holidays on one month view.' },
@@ -38,10 +38,10 @@ export class GuideComponent implements OnInit, OnDestroy {
     { title: 'PTO', route: '/pto', icon: 'beach_access', roles: ['Employee', 'Manager'], summary: 'Check your balance and request time off. The PTO year restarts on your work anniversary.' },
     { title: 'Approvals', route: '/approvals', icon: 'task_alt', roles: ['Manager', 'Admin'], summary: 'Approve or reject timesheets and PTO for your team.' },
     { title: 'Payroll', route: '/payroll', icon: 'bar_chart', roles: ['Manager', 'Admin'], summary: 'Review hours summaries and generate payroll reports from accepted time.' },
-    { title: 'Screen Reviews', route: '/screen-reviews', icon: 'monitor', summary: 'Read the screen review that runs after clock-out. Managers and admins can read every review.' },
+    { title: 'Screen Reviews', route: '/screen-reviews', icon: 'monitor', summary: 'Read the screen review that runs after clock-out, including the apps EmpTrack Desktop recorded. Managers and admins can read every review.' },
     { title: 'Notifications', route: '/notifications', icon: 'notifications', summary: 'Open approvals, reminders, and other updates sent to your account.' },
     { title: 'Profile', route: '/profile', icon: 'person', summary: 'Update your personal details.' },
-    { title: 'Companies', route: '/companies', icon: 'apartment', roles: ['SuperAdmin'], summary: 'Create a company, then add the admin who will manage that company’s people.' },
+    { title: 'Companies', route: '/companies', icon: 'apartment', roles: ['SuperAdmin'], summary: 'Open a company to review people, admins, checks, and support sessions. Support sessions can view the app and cannot save changes.' },
     { title: 'People', route: '/admin/people', icon: 'group', roles: ['Admin'], summary: 'Add people, change roles, suspend an account for a period, or delete an account.' },
     { title: 'Policies', route: '/admin/policies', icon: 'rule', roles: ['Admin'], summary: 'Set attendance rules, overtime thresholds, and screen capture settings.' },
     { title: 'Shifts', route: '/admin/shifts', icon: 'work_history', roles: ['Admin'], summary: 'Create shifts and set the planned start, end, and grace period.' },

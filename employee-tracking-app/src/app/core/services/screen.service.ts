@@ -18,6 +18,7 @@ export interface ScreenReview {
   frameCount: number;
   findings: string[];
   status: 'Ready' | 'Running' | 'Failed';
+  apps?: string[];
 }
 
 @Injectable({ providedIn: 'root' })

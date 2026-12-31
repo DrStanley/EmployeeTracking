@@ -29,15 +29,32 @@ let latest = null;
 
 function formatDuration(startedAt) {
   if (!startedAt) return '0h 0m';
-  const diffMs = Date.now() - new Date(startedAt).getTime();
+  const diffMs = Date.now() - parseInstant(startedAt).getTime();
   const hours = Math.max(0, Math.floor(diffMs / 3600000));
   const mins = Math.max(0, Math.floor((diffMs % 3600000) / 60000));
   return `${hours}h ${mins}m`;
 }
 
+function parseInstant(value) {
+  const text = String(value);
+  const normalized = /Z$|[+-]\d{2}:\d{2}$/.test(text) ? text : `${text}Z`;
+  return new Date(normalized);
+}
+
 function formatTime(value) {
   if (!value) return '—';
-  return new Date(value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const date = parseInstant(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  const offset = latest?.windowsOffsetMinutes;
+  if (typeof offset === 'number') {
+    const shifted = new Date(date.getTime() + offset * 60000);
+    let hours = shifted.getUTCHours();
+    const minutes = String(shifted.getUTCMinutes()).padStart(2, '0');
+    const suffix = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12 || 12;
+    return `${hours}:${minutes} ${suffix}`;
+  }
+  return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
 function setBanner(state) {

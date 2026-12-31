@@ -147,7 +147,7 @@
         <a routerLink="/activity" class="text-sm">View activity</a>
       </div>
       @if (weekApps().length === 0) {
-        <p class="text-muted text-sm">App usage shows up as you work in EmpTrack, or when you log time on the Activity page.</p>
+        <p class="text-muted text-sm">App usage appears here after EmpTrack Desktop records a clocked-in session.</p>
       } @else {
         <div class="week-apps">
           @for (app of weekApps(); track app.appName) {

@@ -312,6 +312,8 @@ app.UseHttpsRedirection();
 app.UseRouting();
 app.UseCors("AllowFrontend");
 app.UseAuthentication();
+app.UseMiddleware<ImpersonationMiddleware>();
+app.UseMiddleware<ReadOnlyImpersonationMiddleware>();
 app.UseMiddleware<AccountStatusMiddleware>();
 app.UseAuthorization();
 app.MapControllers().RequireRateLimiting("api");

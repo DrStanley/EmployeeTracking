@@ -1,7 +1,7 @@
 <div class="page-content">
   <div class="page-head">
     <h1>Activity</h1>
-    <p class="text-secondary">Apps used and hours spent. Time in EmpTrack is recorded while you work. You can also log time in other apps.</p>
+    <p class="text-secondary">EmpTrack Desktop records the app in front while a person is clocked in. Managers and admins can review those sessions here.</p>
   </div>
 
   <div class="card toolbar">
@@ -135,7 +135,7 @@
           <app-empty-state
             icon="apps"
             title="No app time yet"
-            message="Use EmpTrack with this tab visible, or log hours for another app below.">
+            message="App time appears here after EmpTrack Desktop records a clocked-in session.">
           </app-empty-state>
         } @else {
           <div class="app-list">
@@ -176,11 +176,11 @@
               @for (session of report()!.sessions; track session.id) {
                 <tr>
                   <td>{{ session.appName }}</td>
-                  <td>{{ session.startedAt | date:'MMM d, h:mm a' }}</td>
+                  <td>{{ session.startedAt | date:'MMM d, h:mm a' }} – {{ session.endedAt | date:'h:mm a' }}</td>
                   <td>{{ formatHours(session.hours) }}</td>
                   <td>
                     <span class="badge" [class.badge-blue]="session.source === 'System'" [class.badge-gray]="session.source !== 'System'">
-                      {{ session.source === 'System' ? 'In app' : 'Logged' }}
+                      {{ session.source === 'System' ? 'Desktop' : 'Logged' }}
                     </span>
                   </td>
                 </tr>

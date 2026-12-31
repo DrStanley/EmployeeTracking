@@ -173,6 +173,20 @@
     transition: margin-left var(--transition-normal);
 }
 
+.support-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 24px;
+  background: #fff7ed;
+  color: #9a3412;
+  border-bottom: 1px solid #fed7aa;
+  font-size: 13px;
+}
+
+.support-banner strong { margin-right: 8px; }
+
 .topbar {
   height: var(--topbar-height);
   background: var(--color-surface);
