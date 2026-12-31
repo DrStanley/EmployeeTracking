@@ -28,6 +28,9 @@ namespace EmployeeTracking.Infrastructure.Persistence.Configurations
             builder.Property(e => e.EmploymentType)
                 .HasConversion<string>()
                 .HasMaxLength(20);
+            builder.Property(e => e.HireDate).IsRequired();
+            builder.Ignore(e => e.EffectiveHireDate);
+            builder.Ignore(e => e.FullName);
 
             builder.Property(e => e.AccountStatus)
                 .HasConversion<string>()

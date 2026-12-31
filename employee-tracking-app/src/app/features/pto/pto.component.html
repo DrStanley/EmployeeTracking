@@ -1,6 +1,6 @@
 <div class="page-content">
   <h1>Time Off</h1>
-  <p class="text-secondary" style="margin-bottom: 24px;">Request and manage your paid time off</p>
+  <p class="text-secondary" style="margin-bottom: 24px;">Request and manage your paid time off. Your PTO year restarts on your work anniversary, not at calendar year end.</p>
 
   <div class="pto-layout">
     <div class="card balance-card">
@@ -25,6 +25,12 @@
           <div class="legend-item"><span class="dot blue"></span> Used: {{ balance()?.usedHours ?? 0 }}h</div>
           <div class="legend-item"><span class="dot gray"></span> Accrued: {{ balance()?.accruedHours ?? 0 }}h</div>
         </div>
+        @if (balance(); as current) {
+          <p class="text-secondary text-sm" style="margin-top: 16px;">
+            This PTO year runs {{ current.periodStart | date:'MMM d, y' }} – {{ current.periodEnd | date:'MMM d, y' }}.
+            It restarts on {{ current.hireDate | date:'MMM d' }}.
+          </p>
+        }
       }
     </div>
 

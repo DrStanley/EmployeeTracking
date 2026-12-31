@@ -37,10 +37,8 @@ namespace EmployeeTracking.Infrastructure.Handlers
                     "Only the employee's assigned manager can approve PTO requests.");
 
             // 3. Re-check balance at approval time
-            var balance = await _uow.PTOBalances
-                .GetByEmployeeAndYearAsync(
-                    pto.EmployeeId, pto.StartDate.Year, ct)
-                ?? throw new DomainException("PTO balance record not found.");
+            var balance = await PtoBalances.GetOrCreateAsync(
+                _uow, employee!, pto.StartDate, ct);
 
             if (pto.HoursRequested > balance.AvailableHours)
                 throw new DomainException(

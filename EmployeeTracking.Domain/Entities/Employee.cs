@@ -18,6 +18,7 @@ namespace EmployeeTracking.Domain.Entities
         public Guid? ShiftId { get; private set; }
         public Guid AttendancePolicyId { get; private set; }
         public EmploymentType EmploymentType { get; private set; }
+        public DateOnly HireDate { get; private set; }
         public Gender Gender { get; private set; } = Gender.Unspecified;
         public DateOnly? DateOfBirth { get; private set; }
         public MaritalStatus MaritalStatus { get; private set; } = MaritalStatus.Unspecified;
@@ -54,7 +55,8 @@ namespace EmployeeTracking.Domain.Entities
             Guid attendancePolicyId,
             EmploymentType employmentType,
             string? createdByUserId = null,
-            Guid? referredByEmployeeId = null)
+            Guid? referredByEmployeeId = null,
+            DateOnly? hireDate = null)
         {
             var employee = new Employee
             {
@@ -68,6 +70,7 @@ namespace EmployeeTracking.Domain.Entities
                 ManagerId = managerId == Guid.Empty ? null : managerId,
                 AttendancePolicyId = attendancePolicyId,
                 EmploymentType = employmentType,
+                HireDate = RequireHireDate(hireDate ?? DateOnly.FromDateTime(DateTime.UtcNow)),
                 CreatedByUserId = createdByUserId,
                 ReferredByEmployeeId = referredByEmployeeId,
                 IsActive = true
@@ -119,6 +122,8 @@ namespace EmployeeTracking.Domain.Entities
             return text;
         }
 
+        public void SetHireDate(DateOnly hireDate) => HireDate = RequireHireDate(hireDate);
+
         public void AssignManager(Guid managerId) => ManagerId = managerId;
         public void AssignShift(Guid shiftId) => ShiftId = shiftId;
         public void UpdateLocation(string location) => Location = location;
@@ -144,5 +149,18 @@ namespace EmployeeTracking.Domain.Entities
         }
 
         public string FullName => $"{FirstName} {LastName}";
+
+        public DateOnly EffectiveHireDate =>
+            HireDate.Year >= 1900
+                ? HireDate
+                : DateOnly.FromDateTime((CreatedAt == default ? DateTime.UtcNow : CreatedAt).UtcDateTime);
+
+        private static DateOnly RequireHireDate(DateOnly hireDate)
+        {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            if (hireDate.Year < 1900 || hireDate > today)
+                throw new DomainException("Enter a valid hire date.");
+            return hireDate;
+        }
     }
 }

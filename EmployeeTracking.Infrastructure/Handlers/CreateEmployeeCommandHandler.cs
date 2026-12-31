@@ -67,6 +67,7 @@ namespace EmployeeTracking.Infrastructure.Handlers
                 referrer?.Id);
 
             await _uow.Employees.AddAsync(employee, ct);
+            await PtoBalances.GetOrCreateAsync(_uow, employee, PtoBalances.Today, ct);
             await _uow.SaveChangesAsync(ct);
 
             var createdUser = await _userManager.FindByEmailAsync(request.Email);

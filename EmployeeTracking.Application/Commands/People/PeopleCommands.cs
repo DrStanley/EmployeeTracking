@@ -11,7 +11,8 @@ namespace EmployeeTracking.Application.Commands.People
         string Role,
         bool IsAdmin,
         string AccountStatus,
-        DateTimeOffset? SuspendedUntil);
+        DateTimeOffset? SuspendedUntil,
+        DateOnly? HireDate);
 
     public record ListPeopleQuery : IRequest<IReadOnlyList<PersonAccountDto>>;
 
@@ -30,5 +31,10 @@ namespace EmployeeTracking.Application.Commands.People
         string Password,
         string EmployeeNumber,
         string JobTitle,
-        string Role) : IRequest<PersonAccountDto>;
+        string Role,
+        DateOnly? HireDate = null) : IRequest<PersonAccountDto>;
+
+    public record SetPersonHireDateRequest(DateOnly HireDate);
+
+    public record SetPersonHireDateCommand(string UserId, DateOnly HireDate) : IRequest<PersonAccountDto>;
 }

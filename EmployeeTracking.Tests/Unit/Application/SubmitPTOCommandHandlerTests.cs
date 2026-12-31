@@ -3,6 +3,7 @@ using EmployeeTracking.Application.Interfaces;
 using EmployeeTracking.Domain.Common;
 using EmployeeTracking.Domain.Entities;
 using EmployeeTracking.Domain.Enums;
+using EmployeeTracking.Domain.Time;
 using EmployeeTracking.Infrastructure.Handlers;
 using FluentAssertions;
 using Moq;
@@ -25,13 +26,21 @@ namespace EmployeeTracking.Tests.Unit.Application
                 "Developer", Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
                 EmploymentType.FullTime);
 
+        private static (DateOnly Start, DateOnly End, int Year) NextLeaveWindow(Employee employee)
+        {
+            var start = DateOnly.FromDateTime(DateTime.Today.AddDays(1));
+            var end = DateOnly.FromDateTime(DateTime.Today.AddDays(5));
+            return (start, end, PTOPeriod.YearFor(employee.EffectiveHireDate, start));
+        }
+
         [Fact]
         public async Task Handle_WithSufficientBalance_ShouldCreatePTORequest()
         {
-            var employeeId = Guid.NewGuid();
             var employee = BuildEmployee();
+            var employeeId = employee.Id;
             var manager = BuildEmployee();
-            var balance = PTOBalance.CreateForYear(employeeId, DateTime.UtcNow.Year);
+            var window = NextLeaveWindow(employee);
+            var balance = PTOBalance.CreateForYear(employeeId, window.Year);
             balance.Accrue(80m);
 
             _uow.Setup(u => u.Employees.GetByIdAsync(employeeId, default))
@@ -39,7 +48,7 @@ namespace EmployeeTracking.Tests.Unit.Application
             _uow.Setup(u => u.Employees.GetByIdAsync(employee.ManagerId.Value, default))
                 .ReturnsAsync(manager);
             _uow.Setup(u => u.PTOBalances.GetByEmployeeAndYearAsync(
-                employeeId, DateTime.UtcNow.Year, default))
+                employeeId, window.Year, default))
                 .ReturnsAsync(balance);
             _uow.Setup(u => u.PTORequests.HasOverlappingRequestAsync(
                 It.IsAny<Guid>(), It.IsAny<DateOnly>(),
@@ -51,9 +60,7 @@ namespace EmployeeTracking.Tests.Unit.Application
             _uow.Setup(u => u.SaveChangesAsync(default)).ReturnsAsync(1);
             _emailSevices.Setup(e=>e.SendPTORequestSubmittedAsync(
                 It.IsAny<PTORequest>(), It.IsAny<Employee>(), It.IsAny<Employee>(), default)).Returns(Task.CompletedTask);
-            var start = DateOnly.FromDateTime(DateTime.Today.AddDays(1));
-            var end = DateOnly.FromDateTime(DateTime.Today.AddDays(5));
-            var command = new SubmitPTOCommand(employeeId, start, end, 40m, "Vacation");
+            var command = new SubmitPTOCommand(employeeId, window.Start, window.End, 40m, "Vacation");
 
             var result = await _handler.Handle(command, default);
 
@@ -65,20 +72,19 @@ namespace EmployeeTracking.Tests.Unit.Application
         [Fact]
         public async Task Handle_WithInsufficientBalance_ShouldThrowDomainException()
         {
-            var employeeId = Guid.NewGuid();
             var employee = BuildEmployee();
-            var balance = PTOBalance.CreateForYear(employeeId, DateTime.UtcNow.Year);
+            var employeeId = employee.Id;
+            var window = NextLeaveWindow(employee);
+            var balance = PTOBalance.CreateForYear(employeeId, window.Year);
             balance.Accrue(20m); // only 20h available
 
             _uow.Setup(u => u.Employees.GetByIdAsync(employeeId, default))
                 .ReturnsAsync(employee);
             _uow.Setup(u => u.PTOBalances.GetByEmployeeAndYearAsync(
-                employeeId, DateTime.UtcNow.Year, default))
+                employeeId, window.Year, default))
                 .ReturnsAsync(balance);
 
-            var start = DateOnly.FromDateTime(DateTime.Today.AddDays(1));
-            var end = DateOnly.FromDateTime(DateTime.Today.AddDays(5));
-            var command = new SubmitPTOCommand(employeeId, start, end, 40m, null);
+            var command = new SubmitPTOCommand(employeeId, window.Start, window.End, 40m, null);
 
             var act = async () => await _handler.Handle(command, default);
 
@@ -89,24 +95,23 @@ namespace EmployeeTracking.Tests.Unit.Application
         [Fact]
         public async Task Handle_WithOverlappingRequest_ShouldThrowDomainException()
         {
-            var employeeId = Guid.NewGuid();
             var employee = BuildEmployee();
-            var balance = PTOBalance.CreateForYear(employeeId, DateTime.UtcNow.Year);
+            var employeeId = employee.Id;
+            var window = NextLeaveWindow(employee);
+            var balance = PTOBalance.CreateForYear(employeeId, window.Year);
             balance.Accrue(80m);
 
             _uow.Setup(u => u.Employees.GetByIdAsync(employeeId, default))
                 .ReturnsAsync(employee);
             _uow.Setup(u => u.PTOBalances.GetByEmployeeAndYearAsync(
-                employeeId, DateTime.UtcNow.Year, default))
+                employeeId, window.Year, default))
                 .ReturnsAsync(balance);
             _uow.Setup(u => u.PTORequests.HasOverlappingRequestAsync(
                 It.IsAny<Guid>(), It.IsAny<DateOnly>(),
                 It.IsAny<DateOnly>(), default))
                 .ReturnsAsync(true); // overlap!
 
-            var start = DateOnly.FromDateTime(DateTime.Today.AddDays(1));
-            var end = DateOnly.FromDateTime(DateTime.Today.AddDays(5));
-            var command = new SubmitPTOCommand(employeeId, start, end, 40m, null);
+            var command = new SubmitPTOCommand(employeeId, window.Start, window.End, 40m, null);
 
             var act = async () => await _handler.Handle(command, default);
 

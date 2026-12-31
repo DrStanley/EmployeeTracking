@@ -35,7 +35,7 @@ export class GuideComponent implements OnInit, OnDestroy {
     { title: 'Schedule', route: '/schedule', icon: 'event_note', roles: ['Employee', 'Manager'], summary: 'See the week you are assigned, including days off.' },
     { title: 'Calendar', route: '/calendar', icon: 'calendar_month', summary: 'View approved time off and company holidays on one month view.' },
     { title: 'Timesheets', route: '/timesheets', icon: 'fact_check', roles: ['Employee', 'Manager'], summary: 'Review the pay period and submit your hours for approval.' },
-    { title: 'PTO', route: '/pto', icon: 'beach_access', roles: ['Employee', 'Manager'], summary: 'Check your balance and request time off.' },
+    { title: 'PTO', route: '/pto', icon: 'beach_access', roles: ['Employee', 'Manager'], summary: 'Check your balance and request time off. The PTO year restarts on your work anniversary.' },
     { title: 'Approvals', route: '/approvals', icon: 'task_alt', roles: ['Manager', 'Admin'], summary: 'Approve or reject timesheets and PTO for your team.' },
     { title: 'Payroll', route: '/payroll', icon: 'bar_chart', roles: ['Manager', 'Admin'], summary: 'Review hours summaries and generate payroll reports from accepted time.' },
     { title: 'Screen Reviews', route: '/screen-reviews', icon: 'monitor', summary: 'Read the screen review that runs after clock-out. Managers and admins can read every review.' },

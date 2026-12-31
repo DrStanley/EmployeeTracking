@@ -56,9 +56,7 @@ namespace EmployeeTracking.API.Controllers
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Balance(CancellationToken ct)
             => Ok(await _mediator.Send(
-                new GetPTOBalanceQuery(
-                    User.GetEmployeeId(),
-                    DateTime.Now.Year), ct));
+                new GetPTOBalanceQuery(User.GetEmployeeId()), ct));
 
         [HttpGet("calendar")]
         public async Task<IActionResult> Calendar(

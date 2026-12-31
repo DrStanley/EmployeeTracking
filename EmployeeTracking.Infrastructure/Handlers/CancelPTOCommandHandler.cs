@@ -27,15 +27,12 @@ namespace EmployeeTracking.Infrastructure.Handlers
             // If it was approved, restore the balance
             if (pto.Status == Domain.Enums.PTORequestStatus.Approved)
             {
-                var balance = await _uow.PTOBalances
-                    .GetByEmployeeAndYearAsync(
-                        pto.EmployeeId, pto.StartDate.Year, ct);
-
-                if (balance is not null)
-                {
-                    balance.Restore(pto.HoursRequested);
-                    _uow.PTOBalances.Update(balance);
-                }
+                var employeeForBalance = await _uow.Employees.GetByIdAsync(pto.EmployeeId, ct)
+                    ?? throw new NotFoundException(nameof(Employee), pto.EmployeeId);
+                var balance = await PtoBalances.GetOrCreateAsync(
+                    _uow, employeeForBalance, pto.StartDate, ct);
+                balance.Restore(pto.HoursRequested);
+                _uow.PTOBalances.Update(balance);
             }
 
             pto.Cancel();

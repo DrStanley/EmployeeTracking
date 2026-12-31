@@ -68,7 +68,7 @@ namespace EmployeeTracking.Infrastructure.BackgroundJobs
             var uow = services.GetRequiredService<IUnitOfWork>();
 
             var employees = await uow.Employees.GetAllAsync(ct);
-            var year = DateTime.Now.Year;
+            var today = DateOnly.FromDateTime(DateTime.Today);
             var accrued = 0;
 
             foreach (var employee in employees)
@@ -76,12 +76,13 @@ namespace EmployeeTracking.Infrastructure.BackgroundJobs
                 var accrualRate = employee.AttendancePolicy?
                     .PTOAccrualRatePerPayPeriod ?? 4m;
 
+                var year = Domain.Time.PTOPeriod.YearFor(employee.EffectiveHireDate, today);
                 var balance = await uow.PTOBalances
                     .GetByEmployeeAndYearAsync(employee.Id, year, ct);
 
                 if (balance is null)
                 {
-                    // Create a balance record if it doesn't exist yet
+                    // New anniversary year starts at zero, then this month's accrual is added.
                     balance = Domain.Entities.PTOBalance
                         .CreateForYear(employee.Id, year);
                     await uow.PTOBalances.AddAsync(balance, ct);

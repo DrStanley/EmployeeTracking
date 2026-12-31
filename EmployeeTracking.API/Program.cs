@@ -522,9 +522,11 @@ static async Task SeedDevelopmentDataAsync(WebApplication app)
         if (!db.PTOBalances.Any())
         {
             var employees = db.Employees.ToList();
+            var today = DateOnly.FromDateTime(DateTime.Today);
             foreach (var emp in employees)
             {
-                var balance = PTOBalance.CreateForYear(emp.Id, DateTime.Now.Year);
+                var balance = PTOBalance.CreateForYear(
+                    emp.Id, EmployeeTracking.Domain.Time.PTOPeriod.YearFor(emp.EffectiveHireDate, today));
                 balance.Accrue(80m); // seed with 80 hours (2 weeks)
                 db.PTOBalances.Add(balance);
             }

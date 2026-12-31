@@ -137,10 +137,11 @@ namespace EmployeeTracking.Infrastructure.Handlers
 
             var employee = await _uow.Employees.GetByIdAsync(request.EmployeeId, ct)
                 ?? throw new NotFoundException(nameof(Employee), request.EmployeeId);
-            var balance = await _uow.PTOBalances.GetByEmployeeAndYearAsync(
-                employee.Id, DateTime.UtcNow.Year, ct);
+            var balance = await PtoBalances.GetOrCreateAsync(
+                _uow, employee, PtoBalances.Today, ct);
+            await _uow.SaveChangesAsync(ct);
 
-            return ProfileMap.From(employee, balance?.AvailableHours ?? 0m);
+            return ProfileMap.From(employee, balance.AvailableHours);
         }
     }
 
@@ -173,9 +174,10 @@ namespace EmployeeTracking.Infrastructure.Handlers
             _uow.Employees.Update(employee);
             await _uow.SaveChangesAsync(ct);
 
-            var balance = await _uow.PTOBalances.GetByEmployeeAndYearAsync(
-                employee.Id, DateTime.UtcNow.Year, ct);
-            return ProfileMap.From(employee, balance?.AvailableHours ?? 0m);
+            var balance = await PtoBalances.GetOrCreateAsync(
+                _uow, employee, PtoBalances.Today, ct);
+            await _uow.SaveChangesAsync(ct);
+            return ProfileMap.From(employee, balance.AvailableHours);
         }
 
         private static TEnum Parse<TEnum>(string? value, string label) where TEnum : struct, Enum
