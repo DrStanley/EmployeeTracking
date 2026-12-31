@@ -150,4 +150,17 @@ button:disabled {
   color: var(--success);
 }
 
+.update-bar {
+  margin-top: 8px;
+}
+
+.update-bar .fineprint {
+  margin: 0 0 6px;
+}
+
+.update-actions {
+  display: grid;
+  gap: 8px;
+}
+
 .hidden { display: none; }

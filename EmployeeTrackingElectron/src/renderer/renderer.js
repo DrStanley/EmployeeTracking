@@ -20,6 +20,10 @@ const frameCount = document.getElementById('frame-count');
 const lastCapture = document.getElementById('last-capture');
 const deviceLine = document.getElementById('device-line');
 const queueCount = document.getElementById('queue-count');
+const versionLine = document.getElementById('version-line');
+const updateLine = document.getElementById('update-line');
+const checkUpdateBtn = document.getElementById('check-update-btn');
+const installUpdateBtn = document.getElementById('install-update-btn');
 
 let latest = null;
 
@@ -43,14 +47,31 @@ function setBanner(state) {
   banner.classList.toggle('notice', !state.error && !!state.notice);
 }
 
+function renderUpdate(state) {
+  const update = state.update || {};
+  versionLine.textContent = `Version ${update.currentVersion || '—'}`;
+  updateLine.textContent = update.message || '';
+  const busy = update.status === 'checking' || update.status === 'downloading' || update.status === 'installing';
+  checkUpdateBtn.disabled = busy || update.status === 'disabled';
+  checkUpdateBtn.textContent = update.status === 'checking'
+    ? 'Checking…'
+    : update.status === 'downloading'
+      ? `Downloading ${update.progress || 0}%`
+      : 'Check for updates';
+  const canInstall = update.status === 'ready';
+  installUpdateBtn.classList.toggle('hidden', !canInstall);
+  installUpdateBtn.disabled = !canInstall || state.clockStatus !== 'clocked-out';
+}
+
 function render(state) {
   latest = state;
   const signedIn = !!state.signedIn;
   loginView.classList.toggle('hidden', signedIn);
   homeView.classList.toggle('hidden', !signedIn);
   title.textContent = signedIn ? (state.user?.fullName || 'On the clock') : 'Sign in';
-  envLine.textContent = `Production · ${state.apiUrl}`;
+  if (envLine) envLine.textContent = `Production · ${state.apiUrl}`;
   setBanner(state);
+  renderUpdate(state);
 
   if (!signedIn) {
     statusPill.textContent = 'Signed out';
@@ -111,6 +132,8 @@ breakBtn.addEventListener('click', () => {
   if (latest?.clockStatus === 'on-break') window.emptrack.endBreak();
   else window.emptrack.startBreak();
 });
+checkUpdateBtn.addEventListener('click', () => window.emptrack.checkForUpdates());
+installUpdateBtn.addEventListener('click', () => window.emptrack.installUpdate());
 
 window.emptrack.onState(render);
 window.emptrack.getState().then(render);
