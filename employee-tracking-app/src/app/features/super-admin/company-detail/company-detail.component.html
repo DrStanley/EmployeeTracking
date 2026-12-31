@@ -1,0 +1,159 @@
+<div class="page-content">
+  <a class="back-link" routerLink="/companies">
+    <mat-icon>arrow_back</mat-icon> Companies
+  </a>
+
+  @if (errorMsg()) {
+    <div class="error-banner">{{ errorMsg() }}</div>
+  }
+
+  @if (loading()) {
+    <app-loading-skeleton type="card"></app-loading-skeleton>
+  }
+  @if (!loading() && company(); as company) {
+    <div class="page-head">
+      <div>
+        <h1>{{ company.name }}</h1>
+        <p class="text-secondary">Review this company, manage admins, and open a read-only support session.</p>
+      </div>
+      <div class="head-actions">
+        <span class="badge" [class.badge-green]="company.isActive" [class.badge-red]="!company.isActive">
+          {{ company.isActive ? 'Active' : 'Suspended' }}
+        </span>
+        <button class="btn" [class.btn-danger]="company.isActive" [class.btn-primary]="!company.isActive" type="button" (click)="toggleStatus()">
+          {{ company.isActive ? 'Suspend company' : 'Activate company' }}
+        </button>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="card stat-card"><span>Employees</span><strong>{{ company.employeeCount }}</strong></div>
+      <div class="card stat-card"><span>Active employees</span><strong>{{ company.activeEmployeeCount }}</strong></div>
+      <div class="card stat-card"><span>Suspended employees</span><strong>{{ company.suspendedEmployeeCount }}</strong></div>
+      <div class="card stat-card"><span>Admins</span><strong>{{ company.adminCount }}</strong></div>
+    </div>
+
+    <section class="card section-card">
+      <div class="section-head">
+        <h2>Application checks</h2>
+      </div>
+      <div class="check-grid">
+        @for (check of company.checks; track check.name) {
+          <div class="check-item">
+            <span class="badge" [ngClass]="checkClass(check.status)">{{ check.status }}</span>
+            <div>
+              <strong>{{ check.name }}</strong>
+              <p>{{ check.detail }}</p>
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+
+    <section class="card section-card">
+      <div class="section-head">
+        <h2>Admins</h2>
+        <button class="btn btn-primary btn-sm" type="button" (click)="openAdmin()">Add admin</button>
+      </div>
+      @if (company.admins.length === 0) {
+        <p class="text-secondary">No admins yet. Add the admin who will manage this company’s people.</p>
+      } @else {
+        <div class="table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (admin of company.admins; track admin.userId) {
+                <tr>
+                  <td>{{ admin.fullName || admin.email }}</td>
+                  <td>{{ admin.email }}</td>
+                  <td><span class="badge" [ngClass]="statusClass(admin.accountStatus)">{{ admin.accountStatus }}</span></td>
+                  <td class="actions-cell">
+                    @if (admin.accountStatus !== 'Deleted') {
+                      <button class="btn btn-secondary btn-sm" type="button" (click)="viewAs({ userId: admin.userId, companyId: admin.companyId, email: admin.email, fullName: admin.fullName, role: 'Admin', accountStatus: admin.accountStatus })">View as</button>
+                      <button class="btn btn-danger btn-sm" type="button" (click)="removeAdmin(admin)">Remove</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <section class="card section-card">
+      <div class="section-head">
+        <h2>People</h2>
+      </div>
+      <p class="text-secondary support-note">Open a support session to see the app as that person. The session is read-only and cannot save changes.</p>
+      <div class="table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (user of company.users; track user.userId) {
+              <tr>
+                <td>{{ user.fullName || user.email }}</td>
+                <td>{{ user.email }}</td>
+                <td>{{ user.role }}</td>
+                <td><span class="badge" [ngClass]="statusClass(user.accountStatus)">{{ user.accountStatus }}</span></td>
+                <td>
+                  <button class="btn btn-secondary btn-sm" type="button"
+                    [disabled]="user.accountStatus === 'Deleted'"
+                    (click)="viewAs(user)">View as</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
+  @if (showAdminForm()) {
+    <div class="overlay" (click)="showAdminForm.set(false)">
+      <div class="slide-panel" (click)="$event.stopPropagation()">
+        <div class="panel-head">
+          <h3>Add admin</h3>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="showAdminForm.set(false)"><mat-icon>close</mat-icon></button>
+        </div>
+        <form [formGroup]="adminForm" (ngSubmit)="saveAdmin()" class="panel-form">
+          @if (formError()) { <div class="error-banner">{{ formError() }}</div> }
+          <div class="row">
+            <div class="field">
+              <label>First name</label>
+              <input formControlName="firstName" class="input" />
+            </div>
+            <div class="field">
+              <label>Last name</label>
+              <input formControlName="lastName" class="input" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Email</label>
+            <input formControlName="email" type="email" class="input" />
+          </div>
+          <div class="field">
+            <label>Password</label>
+            <input formControlName="password" type="password" class="input" />
+          </div>
+          <button class="btn btn-primary btn-full" type="submit" [disabled]="saving()">Add admin</button>
+        </form>
+      </div>
+    </div>
+  }
+</div>

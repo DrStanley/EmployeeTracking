@@ -40,6 +40,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/super-admin/companies/companies.component').then(m => m.CompaniesComponent)
       },
       {
+        path: 'companies/:id',
+        canActivate: [roleGuard(['SuperAdmin'])],
+        loadComponent: () => import('./features/super-admin/company-detail/company-detail.component').then(m => m.CompanyDetailComponent)
+      },
+      {
         path: 'guide',
         loadComponent: () => import('./features/guide/guide.component').then(m => m.GuideComponent)
       },

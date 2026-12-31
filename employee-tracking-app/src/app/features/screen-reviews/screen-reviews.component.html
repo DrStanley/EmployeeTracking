@@ -1,7 +1,7 @@
 <div class="page-content">
   <div class="page-head">
     <h1>Screen reviews</h1>
-    <p class="text-secondary">Reviews finish after clock-out. You can read your own. Managers and admins can read every review.</p>
+    <p class="text-secondary">Reviews finish after clock-out. Each review includes the apps EmpTrack Desktop recorded during that shift. You can read your own. Managers and admins can read every review.</p>
   </div>
 
   @if (errorMsg()) {
@@ -24,6 +24,7 @@
             <th>Employee</th>
             <th>When</th>
             <th>Snapshots</th>
+            <th>Apps</th>
             <th>Analysis</th>
           </tr>
         </thead>
@@ -33,6 +34,15 @@
               <td>{{ review.employeeName }}</td>
               <td>{{ review.startedAt | date:'MMM d, h:mm a' }} – {{ review.endedAt | date:'h:mm a' }}</td>
               <td>{{ review.frameCount }}</td>
+              <td>
+                @if (review.apps?.length) {
+                  @for (app of review.apps; track app) {
+                    <p>{{ app }}</p>
+                  }
+                } @else {
+                  <p>No desktop app time recorded.</p>
+                }
+              </td>
               <td>
                 @if (review.status === 'Failed') {
                   <p>Analysis failed.</p>

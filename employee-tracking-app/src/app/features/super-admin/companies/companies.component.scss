@@ -1,7 +1,92 @@
 @use '../../../../styles/admin-panel';
 
+.page-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
 .error-banner { margin-bottom: 16px; }
-.form-card { margin-top: 24px; padding: 20px; display: grid; gap: 12px; }
-.form-card form { display: grid; gap: 10px; max-width: 420px; }
-.form-card input { padding: 8px 10px; }
-.form-actions { display: flex; gap: 8px; margin-top: 8px; }
+
+.checks-card { margin-bottom: 24px; }
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.section-head h2 { margin: 0; font-size: 18px; }
+
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.check-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+}
+
+.check-item p {
+  margin: 4px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.company-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.company-card {
+  display: grid;
+  gap: 16px;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.company-card:hover {
+  text-decoration: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-md, var(--shadow-sm));
+}
+
+.company-card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.company-card h2 { margin: 0 0 4px; font-size: 18px; }
+.company-card p { margin: 0; }
+
+.company-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.company-stats span {
+  display: block;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.company-stats strong { font-size: 20px; }
+
+.open-link {
+  color: var(--color-primary);
+  font-weight: 600;
+  font-size: 13px;
+}

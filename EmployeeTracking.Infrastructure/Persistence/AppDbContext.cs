@@ -127,6 +127,14 @@ namespace EmployeeTracking.Infrastructure.Persistence
 
         private void EnforceTenantWrites()
         {
+            if (_tenant?.IsReadOnly == true)
+            {
+                var writing = ChangeTracker.Entries().Any(entry =>
+                    entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted);
+                if (writing)
+                    throw new DomainException("This support session is read-only. Changes cannot be saved.");
+            }
+
             foreach (var entry in ChangeTracker.Entries<AuditableEntity>())
             {
                 if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))

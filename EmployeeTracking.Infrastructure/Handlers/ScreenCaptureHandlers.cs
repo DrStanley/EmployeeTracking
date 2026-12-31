@@ -1,3 +1,4 @@
+using EmployeeTracking.Application.Activity;
 using EmployeeTracking.Application.DTOs;
 using EmployeeTracking.Application.Interfaces;
 using EmployeeTracking.Application.ScreenCapture;
@@ -255,25 +256,66 @@ namespace EmployeeTracking.Infrastructure.Handlers
                 reviews = reviews.Where(item => allowed.Contains(item.EmployeeId)).ToList();
                 jobs = jobs.Where(item => allowed.Contains(item.EmployeeId)).ToList();
             }
-            var ready = reviews.Select(review => new ScreenReviewDto(
-                review.Id,
-                review.EmployeeId,
-                review.EmployeeName,
-                review.StartedAt,
-                review.EndedAt,
-                review.FrameCount,
-                review.FindingLines(),
-                "Ready"));
-            var waiting = jobs.Select(job => new ScreenReviewDto(
-                job.Id,
-                job.EmployeeId,
-                job.EmployeeName,
-                job.StartedAt,
-                job.EndedAt,
-                job.FrameCount,
-                Array.Empty<string>(),
-                job.Status == ScreenAnalysisStatus.Failed ? "Failed" : "Running"));
+            var ready = new List<ScreenReviewDto>();
+            foreach (var review in reviews)
+            {
+                ready.Add(new ScreenReviewDto(
+                    review.Id,
+                    review.EmployeeId,
+                    review.EmployeeName,
+                    review.StartedAt,
+                    review.EndedAt,
+                    review.FrameCount,
+                    review.FindingLines(),
+                    "Ready",
+                    await AppsForAsync(review.EmployeeId, review.StartedAt, review.EndedAt, ct)));
+            }
+
+            var waiting = new List<ScreenReviewDto>();
+            foreach (var job in jobs)
+            {
+                waiting.Add(new ScreenReviewDto(
+                    job.Id,
+                    job.EmployeeId,
+                    job.EmployeeName,
+                    job.StartedAt,
+                    job.EndedAt,
+                    job.FrameCount,
+                    Array.Empty<string>(),
+                    job.Status == ScreenAnalysisStatus.Failed ? "Failed" : "Running",
+                    await AppsForAsync(job.EmployeeId, job.StartedAt, job.EndedAt, ct)));
+            }
+
             return ready.Concat(waiting).OrderByDescending(item => item.EndedAt).Take(50).ToList();
+        }
+
+        private async Task<IReadOnlyList<string>> AppsForAsync(
+            Guid employeeId,
+            DateTimeOffset startedAt,
+            DateTimeOffset endedAt,
+            CancellationToken ct)
+        {
+            var to = endedAt <= startedAt ? startedAt.AddSeconds(1) : endedAt.AddSeconds(1);
+            var sessions = await _uow.AppUsage.GetByEmployeeAndRangeAsync(employeeId, startedAt, to, ct);
+            var (_, apps) = AppActivityCalculator.Summarize(sessions);
+            return apps
+                .Take(8)
+                .Select(app => $"{app.AppName} · {FormatHours(app.Hours)}")
+                .ToList();
+        }
+
+        private static string FormatHours(decimal hours)
+        {
+            if (hours <= 0) return "0h";
+            if (hours < 0.1m)
+            {
+                var minutes = Math.Max(1, (int)Math.Round(hours * 60m, MidpointRounding.AwayFromZero));
+                return $"{minutes}m";
+            }
+
+            var text = Math.Round(hours, 2, MidpointRounding.AwayFromZero)
+                .ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+            return $"{text}h";
         }
     }
 

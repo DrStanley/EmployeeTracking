@@ -29,5 +29,6 @@ namespace EmployeeTracking.Application.DTOs
         DateTimeOffset EndedAt,
         int FrameCount,
         IReadOnlyList<string> Findings,
-        string Status);
+        string Status,
+        IReadOnlyList<string> Apps);
 }

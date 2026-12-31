@@ -80,6 +80,15 @@
 
   <!-- ── Main Content ──────────────────────────────────────────────────── -->
   <div class="main-area">
+    @if (store.impersonation(); as session) {
+    <div class="support-banner">
+      <div>
+        <strong>Support session</strong>
+        Viewing {{ session.fullName || session.email }} at {{ session.companyName }}. This session is read-only and cannot save changes.
+      </div>
+      <button class="btn btn-secondary btn-sm" type="button" (click)="stopImpersonation()">Stop viewing</button>
+    </div>
+    }
 
     <!-- Top Bar -->
     <header class="topbar">

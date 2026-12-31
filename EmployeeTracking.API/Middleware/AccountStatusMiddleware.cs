@@ -39,7 +39,8 @@ namespace EmployeeTracking.API.Middleware
                     return;
                 }
 
-                if (status == AccountStatus.Suspended)
+                if (status == AccountStatus.Suspended
+                    && ctx.User.HasClaim("impersonating", "true") == false)
                 {
                     await Write(ctx, StatusCodes.Status403Forbidden, "Account suspended", AccountStatusMessages.Suspended);
                     return;

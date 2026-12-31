@@ -18,13 +18,26 @@ namespace EmployeeTracking.API.Controllers
         public async Task<IActionResult> Companies(CancellationToken ct)
             => Ok(await _mediator.Send(new ListCompaniesQuery(), ct));
 
+        [HttpGet("companies/{companyId:guid}")]
+        public async Task<IActionResult> Company(Guid companyId, CancellationToken ct)
+            => Ok(await _mediator.Send(new GetCompanyDetailQuery(companyId), ct));
+
+        [HttpGet("checks")]
+        public async Task<IActionResult> Checks(CancellationToken ct)
+            => Ok(await _mediator.Send(new ListApplicationChecksQuery(), ct));
+
         [HttpPost("companies")]
         public async Task<IActionResult> CreateCompany(
             [FromBody] CreateCompanyRequest request, CancellationToken ct)
         {
             var result = await _mediator.Send(new CreateCompanyCommand(request.Name), ct);
-            return CreatedAtAction(nameof(Companies), result);
+            return CreatedAtAction(nameof(Company), new { companyId = result.Id }, result);
         }
+
+        [HttpPost("companies/{companyId:guid}/status")]
+        public async Task<IActionResult> SetStatus(
+            Guid companyId, [FromBody] SetCompanyStatusRequest request, CancellationToken ct)
+            => Ok(await _mediator.Send(new SetCompanyStatusCommand(companyId, request.IsActive), ct));
 
         [HttpPost("companies/{companyId:guid}/admins")]
         public async Task<IActionResult> AddAdmin(
@@ -34,13 +47,26 @@ namespace EmployeeTracking.API.Controllers
                 companyId, request.FirstName, request.LastName, request.Email, request.Password), ct);
             return Ok(result);
         }
+
+        [HttpDelete("companies/{companyId:guid}/admins/{userId}")]
+        public async Task<IActionResult> RemoveAdmin(Guid companyId, string userId, CancellationToken ct)
+            => Ok(await _mediator.Send(new RemoveCompanyAdminCommand(companyId, userId), ct));
+
+        [HttpPost("impersonate")]
+        public async Task<IActionResult> Impersonate(
+            [FromBody] ImpersonateRequest request, CancellationToken ct)
+            => Ok(await _mediator.Send(new StartImpersonationCommand(request.UserId), ct));
     }
 
     public record CreateCompanyRequest(string Name);
+
+    public record SetCompanyStatusRequest(bool IsActive);
 
     public record AddCompanyAdminRequest(
         string FirstName,
         string LastName,
         string Email,
         string Password);
+
+    public record ImpersonateRequest(string UserId);
 }
