@@ -3,6 +3,7 @@ using EmployeeTracking.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 
 namespace EmployeeTracking.API.Controllers
 {
@@ -37,32 +38,47 @@ namespace EmployeeTracking.API.Controllers
         [ProducesResponseType(typeof(HealthResponse), StatusCodes.Status503ServiceUnavailable)]
         public async Task<IActionResult> Get(CancellationToken ct)
         {
-            var databaseOk = await DatabaseIsReachableAsync(ct);
+            var database = await CheckDatabaseAsync(ct);
             var body = new HealthResponse
             {
-                Status = databaseOk ? "ok" : "degraded",
+                Status = database.Ok ? "ok" : "degraded",
                 Api = "ok",
-                Database = databaseOk ? "ok" : "unavailable",
+                Database = database.Status,
+                PendingMigrations = database.PendingMigrations,
                 CheckedAt = DateTimeOffset.UtcNow
             };
 
-            return databaseOk
+            return database.Ok
                 ? Ok(body)
                 : StatusCode(StatusCodes.Status503ServiceUnavailable, body);
         }
 
-        private async Task<bool> DatabaseIsReachableAsync(CancellationToken ct)
+        private async Task<(bool Ok, string Status, int PendingMigrations)> CheckDatabaseAsync(CancellationToken ct)
         {
             try
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                timeout.CancelAfter(TimeSpan.FromSeconds(5));
-                return await _db.Database.CanConnectAsync(timeout.Token);
+                timeout.CancelAfter(TimeSpan.FromSeconds(8));
+
+                if (!await _db.Database.CanConnectAsync(timeout.Token))
+                    return (false, "unavailable", 0);
+
+                // CanConnect only proves SQL Server accepted a login. Login and
+                // other requests fail if the schema is behind the published API.
+                _ = await _db.Users.Select(user => user.Id).FirstOrDefaultAsync(timeout.Token);
+
+                var pending = 0;
+                if (_db.Database.IsRelational())
+                    pending = (await _db.Database.GetPendingMigrationsAsync(timeout.Token)).Count();
+
+                return pending == 0
+                    ? (true, "ok", 0)
+                    : (false, "schema_outdated", pending);
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Health check could not reach the database.");
-                return false;
+                _logger.LogWarning(ex, "Health check could not query the database.");
+                return (false, "unavailable", 0);
             }
         }
     }

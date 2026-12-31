@@ -29,7 +29,7 @@ export class HealthService implements OnDestroy {
 
   readonly message = computed(() =>
     this.state() === 'degraded'
-      ? 'The server is running, but it cannot connect to the database. Saving and loading data will fail until that connection is restored.'
+      ? 'The server is running, but the database is not ready. Saving and loading data will fail until that is restored.'
       : 'The server is not responding. EmpTrack cannot sign in, clock time, or load records until it is back.'
   );
 
