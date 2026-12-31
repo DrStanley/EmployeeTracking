@@ -37,7 +37,10 @@ var connectionString = builder.Configuration
     .GetConnectionString("Default")
     ?? throw new InvalidOperationException(
         "Database connection string 'Default' is missing.");
-
+_= string.IsNullOrWhiteSpace(connectionString)
+    ? throw new InvalidOperationException(
+        "Database connection string 'Default' is empty.")
+    : connectionString;
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(connectionString, sql =>
     {
