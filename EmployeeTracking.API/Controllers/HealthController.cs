@@ -70,11 +70,23 @@ namespace EmployeeTracking.API.Controllers
                 if (pending > 0)
                     return (false, "schema_outdated", pending);
 
-                // Ignore tenant filters: health runs anonymously, and the probe
-                // only needs to prove the users table can be queried.
+                // Login loads the full user row, including company tenancy columns.
+                // Selecting only Id can succeed while sign-in still fails.
                 _ = await _db.Users
                     .IgnoreQueryFilters()
-                    .Select(user => user.Id)
+                    .Select(user => new
+                    {
+                        user.Id,
+                        user.CompanyId,
+                        user.AccountStatus,
+                        user.SuspendedUntil,
+                        user.EmployeeId
+                    })
+                    .FirstOrDefaultAsync(timeout.Token);
+
+                _ = await _db.Companies
+                    .IgnoreQueryFilters()
+                    .Select(company => new { company.Id, company.IsActive, company.CompanyId })
                     .FirstOrDefaultAsync(timeout.Token);
 
                 return (true, "ok", 0);
