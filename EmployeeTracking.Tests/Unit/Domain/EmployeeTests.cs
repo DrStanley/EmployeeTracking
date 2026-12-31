@@ -29,6 +29,16 @@ namespace EmployeeTracking.Tests.Unit.Domain
             employee.LastName.Should().Be("Doe");
             employee.Email.Should().Be("test@company.com");
             employee.IsActive.Should().BeTrue();
+            employee.HireDate.Should().Be(DateOnly.FromDateTime(DateTime.UtcNow));
+        }
+
+        [Fact]
+        public void SetHireDate_ShouldRejectFutureDates()
+        {
+            var employee = CreateEmployee();
+            var act = () => employee.SetHireDate(DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)));
+            act.Should().Throw<EmployeeTracking.Domain.Common.DomainException>()
+                .WithMessage("*hire date*");
         }
 
         [Fact]

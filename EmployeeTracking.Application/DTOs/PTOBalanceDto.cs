@@ -7,6 +7,9 @@
         int Year,
         decimal AvailableHours,
         decimal UsedHours,
-        decimal AccruedHours
+        decimal AccruedHours,
+        DateOnly PeriodStart,
+        DateOnly PeriodEnd,
+        DateOnly HireDate
     );
 }

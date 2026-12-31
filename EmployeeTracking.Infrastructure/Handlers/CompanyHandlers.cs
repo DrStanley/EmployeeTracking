@@ -155,6 +155,7 @@ namespace EmployeeTracking.Infrastructure.Handlers
             await _userManager.AddToRoleAsync(user, "Admin");
 
             await _uow.Employees.AddAsync(employee, ct);
+            await PtoBalances.GetOrCreateAsync(_uow, employee, PtoBalances.Today, ct);
             await _uow.SaveChangesAsync(ct);
 
             return new CompanyAdminDto(user.Id, company.Id, email, employee.FullName, user.AccountStatus.ToString());

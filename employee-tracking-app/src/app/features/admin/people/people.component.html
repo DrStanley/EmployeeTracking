@@ -2,7 +2,7 @@
   <div class="flex justify-between items-center" style="margin-bottom: 24px;">
     <div>
       <h1>People</h1>
-      <p class="text-secondary">Only a company admin can add, suspend, or delete people. Suspend lasts for the period you choose, then the account becomes active again. Delete keeps the record, blocks sign-in, and reserves the email.</p>
+      <p class="text-secondary">Only a company admin can add, suspend, or delete people. Hire date sets the PTO anniversary. Suspend lasts for the period you choose, then the account becomes active again. Delete keeps the record, blocks sign-in, and reserves the email.</p>
     </div>
     <button class="btn btn-primary" (click)="openCreate()">
       <mat-icon>person_add</mat-icon> Add person
@@ -25,6 +25,7 @@
             <th>Name</th>
             <th>Email</th>
             <th>Job</th>
+            <th>Hire date</th>
             <th>Role</th>
             <th>Status</th>
           </tr>
@@ -35,6 +36,14 @@
               <td>{{ person.fullName || person.email }}</td>
               <td>{{ person.email }}</td>
               <td>{{ person.jobTitle || '—' }}</td>
+              <td>
+                <input
+                  type="date"
+                  class="input role-select"
+                  [value]="hireDateValue(person)"
+                  [disabled]="savingId() === person.userId"
+                  (change)="saveHireDate(person, $any($event.target).value)">
+              </td>
               <td>
                 @if (person.isAdmin) {
                   <span class="badge badge-gray">Admin</span>
@@ -112,6 +121,10 @@
               <label>Job title</label>
               <input formControlName="jobTitle" class="input">
             </div>
+          </div>
+          <div class="field">
+            <label>Hire date</label>
+            <input type="date" formControlName="hireDate" class="input">
           </div>
           <div class="field">
             <label>Role</label>

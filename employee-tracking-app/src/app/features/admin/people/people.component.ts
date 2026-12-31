@@ -35,6 +35,7 @@ export class PeopleComponent implements OnInit {
     password: ['', [Validators.required, Validators.minLength(8)]],
     employeeNumber: ['', Validators.required],
     jobTitle: ['', Validators.required],
+    hireDate: [this.todayIso(), Validators.required],
     role: this.fb.nonNullable.control<'Employee' | 'Manager'>('Employee', Validators.required)
   });
 
@@ -55,9 +56,33 @@ export class PeopleComponent implements OnInit {
   }
 
   openCreate(): void {
-    this.form.reset({ role: 'Employee' });
+    this.form.reset({ role: 'Employee', hireDate: this.todayIso() });
     this.formError.set(null);
     this.showForm.set(true);
+  }
+
+  todayIso(): string {
+    const today = new Date();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    return `${today.getFullYear()}-${month}-${day}`;
+  }
+
+  hireDateValue(person: PersonAccount): string {
+    return person.hireDate ? person.hireDate.slice(0, 10) : '';
+  }
+
+  saveHireDate(person: PersonAccount, hireDate: string): void {
+    if (!hireDate || hireDate === this.hireDateValue(person)) return;
+    this.savingId.set(person.userId);
+    this.admin.setPersonHireDate(person.userId, hireDate).subscribe({
+      next: () => { this.savingId.set(null); this.load(); },
+      error: err => {
+        this.savingId.set(null);
+        this.errorMsg.set(apiErrorMessage(err, 'Could not update the hire date.'));
+        this.load();
+      }
+    });
   }
 
   save(): void {

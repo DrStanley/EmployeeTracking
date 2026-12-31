@@ -27,6 +27,9 @@ export interface PTOBalance {
   availableHours: number;
   usedHours: number;
   accruedHours: number;
+  periodStart: string;
+  periodEnd: string;
+  hireDate: string;
 }
 
 export interface SubmitPTORequest {

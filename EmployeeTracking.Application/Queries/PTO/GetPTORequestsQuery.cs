@@ -18,7 +18,6 @@ namespace EmployeeTracking.Application.Queries.PTO
     ) : IRequest<IReadOnlyList<PTORequestDto>>;
 
     public record GetPTOBalanceQuery(
-        Guid EmployeeId,
-        int Year
+        Guid EmployeeId
     ) : IRequest<PTOBalanceDto>;
 }

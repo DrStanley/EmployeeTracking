@@ -159,7 +159,8 @@ namespace EmployeeTracking.Infrastructure.Handlers
                 department.Id,
                 Guid.Empty,
                 policy.Id,
-                EmploymentType.FullTime);
+                EmploymentType.FullTime,
+                hireDate: request.HireDate);
             employee.AssignCompany(companyId);
 
             var user = new ApplicationUser
@@ -178,6 +179,7 @@ namespace EmployeeTracking.Infrastructure.Handlers
 
             await PersonRoles.Assign(_userManager, _roleManager, user, role);
             await _uow.Employees.AddAsync(employee, ct);
+            await PtoBalances.GetOrCreateAsync(_uow, employee, PtoBalances.Today, ct);
             await _uow.SaveChangesAsync(ct);
 
             var roles = await _userManager.GetRolesAsync(user);
@@ -267,7 +269,48 @@ namespace EmployeeTracking.Infrastructure.Handlers
                 role,
                 isAdmin,
                 status.ToString(),
-                until);
+                until,
+                employee?.EffectiveHireDate);
+        }
+    }
+
+    public class SetPersonHireDateHandler : IRequestHandler<SetPersonHireDateCommand, PersonAccountDto>
+    {
+        private readonly UserManager<ApplicationUser> _userManager;
+        private readonly IUnitOfWork _uow;
+        private readonly AppDbContext _db;
+        private readonly ITenantContext _tenant;
+
+        public SetPersonHireDateHandler(
+            UserManager<ApplicationUser> userManager,
+            IUnitOfWork uow,
+            AppDbContext db,
+            ITenantContext tenant)
+        {
+            _userManager = userManager;
+            _uow = uow;
+            _db = db;
+            _tenant = tenant;
+        }
+
+        public async Task<PersonAccountDto> Handle(SetPersonHireDateCommand request, CancellationToken ct)
+        {
+            CompanyPeople.RequireCompanyAdmin(_tenant);
+            var user = await CompanyPeople.RequireCompanyUser(_userManager, _tenant, request.UserId);
+            var employee = user.EmployeeId != Guid.Empty
+                ? await _uow.Employees.GetByIdAsync(user.EmployeeId, ct)
+                : await _uow.Employees.GetByEmailAsync(user.Email ?? "", ct);
+            if (employee is null)
+                throw new DomainException("That employee record was not found.");
+
+            employee.SetHireDate(request.HireDate);
+            _uow.Employees.Update(employee);
+            await PtoBalances.GetOrCreateAsync(_uow, employee, PtoBalances.Today, ct);
+            await _uow.SaveChangesAsync(ct);
+
+            var roles = await _userManager.GetRolesAsync(user);
+            var employees = await _db.Employees.AsNoTracking().ToListAsync(ct);
+            return PersonMapper.From(user, roles, employees);
         }
     }
 

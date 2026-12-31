@@ -472,6 +472,9 @@ namespace EmployeeTracking.Infrastructure.Migrations
                         .HasColumnType("nvarchar(20)")
                         .HasDefaultValue("Unspecified");
 
+                    b.Property<DateOnly>("HireDate")
+                        .HasColumnType("date");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 

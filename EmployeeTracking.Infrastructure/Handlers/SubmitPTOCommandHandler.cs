@@ -26,15 +26,9 @@ namespace EmployeeTracking.Infrastructure.Handlers
             var employee = await _uow.Employees.GetByIdAsync(request.EmployeeId, ct)
                 ?? throw new NotFoundException(nameof(Employee), request.EmployeeId);
 
-            // Check PTO balance
-            var balance = await _uow.PTOBalances
-                .GetByEmployeeAndYearAsync(
-                    request.EmployeeId, request.StartDate.Year, ct);
-
-            if (balance is null)
-                throw new DomainException(
-                    $"No PTO balance found for year {request.StartDate.Year}. " +
-                    "Please contact your administrator.");
+            // Check PTO balance for the anniversary year that contains the start date
+            var balance = await PtoBalances.GetOrCreateAsync(
+                _uow, employee, request.StartDate, ct);
 
             if (request.HoursRequested > balance.AvailableHours)
                 throw new DomainException(
