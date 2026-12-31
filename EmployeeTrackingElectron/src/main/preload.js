@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('emptrack', {
   clockOut: () => ipcRenderer.invoke('clock:out'),
   startBreak: () => ipcRenderer.invoke('clock:break-start'),
   endBreak: () => ipcRenderer.invoke('clock:break-end'),
+  checkForUpdates: () => ipcRenderer.invoke('updates:check'),
+  installUpdate: () => ipcRenderer.invoke('updates:install'),
   onState: (callback) => {
     const listener = (_event, state) => callback(state);
     ipcRenderer.on('state:changed', listener);

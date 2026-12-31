@@ -32,7 +32,9 @@ npm install
 npm run dist
 ```
 
-That writes `EmpTrack-Desktop-Setup-<version>.exe`, using the version in `package.json`, copies it to `employee-tracking-app/src/assets/downloads/`, and updates the Angular download links to that versioned file.
+That writes `EmpTrack-Desktop-Setup-<version>.exe`, using the version in `package.json`, copies it and the update feed (`latest.yml` and the `.blockmap`) to `employee-tracking-app/src/assets/downloads/`, and updates the Angular download links to that versioned file.
+
+Installed copies of EmpTrack Desktop 1.0.1 and later check `https://employeetracking2.netlify.app/assets/downloads/latest.yml` on startup and every 4 hours. When a newer version is published with the website, the app downloads it and restarts to install it after the employee is clocked out. Version 1.0.0 does not include this updater, so that first upgrade still uses the website installer.
 
 The agent always calls the production API at `https://employee-tracking-api.runasp.net/api`.
 

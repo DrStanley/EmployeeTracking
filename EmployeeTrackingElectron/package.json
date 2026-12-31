@@ -1,7 +1,7 @@
 {
   "name": "emptrack-desktop",
   "productName": "EmpTrack Desktop",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "EmpTrack desktop agent for clock-in, screen snapshots, and app hours",
   "main": "src/main/main.js",
   "author": "EmpTrack",
@@ -11,13 +11,13 @@
     "start": "electron .",
     "dev": "electron .",
     "start:prod": "electron .",
-    "dist": "node scripts/write-icon.js && electron-builder --win nsis --x64 && node scripts/copy-installer.js"
+    "dist": "node scripts/write-icon.js && electron-builder --win nsis --x64 --publish never && node scripts/copy-installer.js"
   },
   "build": {
     "appId": "com.emptrack.desktop",
     "productName": "EmpTrack Desktop",
     "directories": {
-      "output": "dist",
+      "output": "dist-release",
       "buildResources": "build"
     },
     "files": [
@@ -29,12 +29,19 @@
     "asarUnpack": [
       "scripts/**/*"
     ],
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://employeetracking2.netlify.app/assets/downloads"
+      }
+    ],
     "win": {
       "target": [
         "nsis"
       ],
       "icon": "build/icon.png",
-      "artifactName": "EmpTrack-Desktop-Setup-${version}.${ext}"
+      "artifactName": "EmpTrack-Desktop-Setup-${version}.${ext}",
+      "verifyUpdateCodeSignature": false
     },
     "nsis": {
       "oneClick": false,
@@ -47,5 +54,8 @@
   "devDependencies": {
     "electron": "^33.3.1",
     "electron-builder": "^25.1.8"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

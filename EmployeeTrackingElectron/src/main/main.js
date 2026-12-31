@@ -3,6 +3,7 @@ const path = require('path');
 const { Tracker } = require('./tracker');
 const { createAppIconPng } = require('./icon');
 const { startLocalServer } = require('./local-server');
+const updater = require('./updater');
 
 let mainWindow = null;
 let tray = null;
@@ -18,19 +19,31 @@ function iconImage() {
   return nativeImage.createFromBuffer(createAppIconPng(64));
 }
 
+function currentState() {
+  return {
+    ...tracker.snapshot(),
+    update: updater.snapshot()
+  };
+}
+
 function sendState(state) {
+  const payload = {
+    ...state,
+    update: updater.snapshot()
+  };
   if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('state:changed', state);
+    mainWindow.webContents.send('state:changed', payload);
   }
-  updateTray(state);
+  updateTray(payload);
+  updater.onClockStatusChanged();
 }
 
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 440,
-    height: 720,
+    height: 760,
     minWidth: 400,
-    minHeight: 640,
+    minHeight: 680,
     maximizable: false,
     fullscreenable: false,
     show: false,
@@ -48,7 +61,7 @@ function createWindow() {
 
   mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
   mainWindow.once('ready-to-show', () => {
-    mainWindow.setSize(440, 720);
+    mainWindow.setSize(440, 760);
     mainWindow.center();
     mainWindow.show();
   });
@@ -75,6 +88,7 @@ function updateTray(state) {
       : state.clockStatus === 'on-break'
         ? 'On break'
         : 'Clocked out';
+  const update = state?.update;
   tray.setToolTip(`EmpTrack Desktop — ${status}`);
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: status, enabled: false },
@@ -92,6 +106,15 @@ function updateTray(state) {
     },
     { type: 'separator' },
     {
+      label: update?.status === 'ready' ? `Install version ${update.availableVersion}` : 'Check for updates',
+      enabled: update?.status !== 'checking' && update?.status !== 'downloading' && update?.status !== 'installing',
+      click: () => {
+        if (update?.status === 'ready') updater.installUpdate();
+        else void updater.checkForUpdates({ manual: true }).then(() => sendState(tracker.snapshot()));
+      }
+    },
+    { type: 'separator' },
+    {
       label: 'Quit EmpTrack',
       click: () => {
         quitting = true;
@@ -104,21 +127,36 @@ function updateTray(state) {
 function createTray() {
   tray = new Tray(iconImage().resize({ width: 16, height: 16 }));
   tray.on('click', showWindow);
-  updateTray(tracker.snapshot());
+  updateTray(currentState());
 }
 
 function registerIpc() {
-  ipcMain.handle('state:get', () => tracker.snapshot());
+  ipcMain.handle('state:get', () => currentState());
   ipcMain.handle('auth:login', (_event, payload) => tracker.login(payload.email, payload.password));
   ipcMain.handle('auth:logout', () => tracker.logout());
   ipcMain.handle('clock:in', () => tracker.clockIn());
   ipcMain.handle('clock:out', () => tracker.clockOut());
   ipcMain.handle('clock:break-start', () => tracker.startBreak());
   ipcMain.handle('clock:break-end', () => tracker.endBreak());
+  ipcMain.handle('updates:check', async () => {
+    await updater.checkForUpdates({ manual: true });
+    return currentState();
+  });
+  ipcMain.handle('updates:install', () => {
+    updater.installUpdate();
+    return currentState();
+  });
 }
 
 app.whenReady().then(async () => {
   tracker = new Tracker(sendState);
+  updater.startUpdater({
+    getClockStatus: () => tracker.clockStatus,
+    onChange: () => sendState(tracker.snapshot()),
+    onBeforeInstall: () => {
+      quitting = true;
+    }
+  });
   registerIpc();
   createWindow();
   createTray();
@@ -136,6 +174,7 @@ app.whenReady().then(async () => {
 app.on('second-instance', showWindow);
 app.on('before-quit', () => {
   quitting = true;
+  updater.stopUpdater();
   tracker?.stopPresence();
   tracker?.clearTimers();
 });
