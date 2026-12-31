@@ -63,22 +63,26 @@ namespace EmployeeTracking.API.Controllers
                 if (!await _db.Database.CanConnectAsync(timeout.Token))
                     return (false, "unavailable", 0);
 
-                // CanConnect only proves SQL Server accepted a login. Login and
-                // other requests fail if the schema is behind the published API.
-                _ = await _db.Users.Select(user => user.Id).FirstOrDefaultAsync(timeout.Token);
-
                 var pending = 0;
                 if (_db.Database.IsRelational())
                     pending = (await _db.Database.GetPendingMigrationsAsync(timeout.Token)).Count();
 
-                return pending == 0
-                    ? (true, "ok", 0)
-                    : (false, "schema_outdated", pending);
+                if (pending > 0)
+                    return (false, "schema_outdated", pending);
+
+                // Ignore tenant filters: health runs anonymously, and the probe
+                // only needs to prove the users table can be queried.
+                _ = await _db.Users
+                    .IgnoreQueryFilters()
+                    .Select(user => user.Id)
+                    .FirstOrDefaultAsync(timeout.Token);
+
+                return (true, "ok", 0);
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Health check could not query the database.");
-                return (false, "unavailable", 0);
+                return (false, "query_failed", 0);
             }
         }
     }
