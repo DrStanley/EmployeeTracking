@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
 const DATABASE_MESSAGE =
-  'Database unavailable. The service is running, but it cannot connect to the database.';
+  'Database unavailable. The service is running, but a database query failed.';
 const API_UNAVAILABLE_MESSAGE =
   'API unavailable. The service is not responding.';
 

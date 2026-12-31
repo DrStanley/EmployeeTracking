@@ -28,6 +28,7 @@ namespace EmployeeTracking.Tests.Unit.Api
             body.Status.Should().Be("ok");
             body.Api.Should().Be("ok");
             body.Database.Should().Be("ok");
+            body.PendingMigrations.Should().Be(0);
         }
 
         [Fact]

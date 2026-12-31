@@ -54,7 +54,7 @@ namespace EmployeeTracking.API.Middleware
                 // Database failures are identified without connection strings or SQL text.
                 // Other 500s stay generic. Known domain exceptions can show their message.
                 Detail = databaseFailure
-                    ? "The service is running, but it cannot connect to the database."
+                    ? "The service is running, but a database query failed."
                     : status == 500
                         ? "An internal error occurred. Please contact support."
                         : ex.Message
