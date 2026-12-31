@@ -1,4 +1,4 @@
-﻿using EmployeeTracking.Domain.Common;
+using EmployeeTracking.Domain.Common;
 using EmployeeTracking.Domain.ValueObjects;
 using FluentAssertions;
 using Xunit;
