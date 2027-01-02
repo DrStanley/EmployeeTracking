@@ -38,12 +38,19 @@
     <div class="error-banner">{{ errorMsg() }}</div>
   }
 
-  @if (canViewOthers() && users().length > 0) {
+    @if (canViewOthers()) {
     <div class="card people-card">
       <h3>People</h3>
       <p class="text-muted text-sm people-hint">
         {{ store.isAdmin() ? 'Active employees' : 'Your direct reports' }} for this range.
       </p>
+      @if (users().length === 0) {
+        <p class="text-muted text-sm">
+          {{ store.isAdmin()
+            ? 'No employees to review yet.'
+            : 'No employees are assigned to you yet. A company admin can set the manager on People.' }}
+        </p>
+      } @else {
       <table class="lines-table">
         <thead>
           <tr>
@@ -70,6 +77,7 @@
           }
         </tbody>
       </table>
+      }
     </div>
   }
 

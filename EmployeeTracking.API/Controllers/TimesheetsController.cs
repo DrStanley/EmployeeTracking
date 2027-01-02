@@ -1,4 +1,4 @@
-﻿using EmployeeTracking.API.Extensions;
+using EmployeeTracking.API.Extensions;
 using EmployeeTracking.Application.Commands.Timesheets;
 using EmployeeTracking.Application.DTOs;
 using EmployeeTracking.Application.Queries.Timesheets;
@@ -47,7 +47,7 @@ namespace EmployeeTracking.API.Controllers
 
         /// <summary>Submit a timesheet for manager approval.</summary>
         [HttpPost("{id}/submit")]
-        [Authorize(Roles = "Employee")]
+        [Authorize(Roles = "Employee,Manager")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
         public async Task<IActionResult> Submit(Guid id, CancellationToken ct)

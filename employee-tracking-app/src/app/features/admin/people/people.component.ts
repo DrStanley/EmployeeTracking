@@ -1,6 +1,6 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { AdminService } from '../../../core/services/admin.service';
 import { PersonAccount } from '../../../core/models/admin.models';
@@ -11,7 +11,7 @@ import { LoadingSkeletonComponent } from '../../../shared/components/loading-ske
 @Component({
   selector: 'app-people',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MatIconModule, EmptyStateComponent, LoadingSkeletonComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, MatIconModule, EmptyStateComponent, LoadingSkeletonComponent],
   templateUrl: './people.component.html',
   styleUrl: './people.component.scss'
 })
@@ -36,7 +36,8 @@ export class PeopleComponent implements OnInit {
     employeeNumber: ['', Validators.required],
     jobTitle: ['', Validators.required],
     hireDate: [this.todayIso(), Validators.required],
-    role: this.fb.nonNullable.control<'Employee' | 'Manager'>('Employee', Validators.required)
+    role: this.fb.nonNullable.control<'Employee' | 'Manager'>('Employee', Validators.required),
+    managerId: ['']
   });
 
   suspendForm = this.fb.nonNullable.group({
@@ -55,10 +56,19 @@ export class PeopleComponent implements OnInit {
     });
   }
 
+  managers(): PersonAccount[] {
+    return this.people().filter(person => person.role === 'Manager' && person.accountStatus === 'Active');
+  }
+
   openCreate(): void {
-    this.form.reset({ role: 'Employee', hireDate: this.todayIso() });
+    this.form.reset({ role: 'Employee', hireDate: this.todayIso(), managerId: this.defaultManagerId() });
     this.formError.set(null);
     this.showForm.set(true);
+  }
+
+  defaultManagerId(): string {
+    const managers = this.managers();
+    return managers.length === 1 ? managers[0].employeeId : '';
   }
 
   todayIso(): string {
@@ -89,9 +99,30 @@ export class PeopleComponent implements OnInit {
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     this.formError.set(null);
     const v = this.form.getRawValue();
-    this.admin.addPerson(v).subscribe({
+    this.admin.addPerson({
+      ...v,
+      managerId: v.managerId || null
+    }).subscribe({
       next: () => { this.showForm.set(false); this.load(); },
       error: err => this.formError.set(apiErrorMessage(err, 'Could not add this person.'))
+    });
+  }
+
+  saveManager(person: PersonAccount, managerId: string): void {
+    const next = managerId || null;
+    if ((person.managerId || '').toLowerCase() === (next || '').toLowerCase()) return;
+    this.savingId.set(person.userId);
+    this.errorMsg.set(null);
+    this.admin.setPersonManager(person.userId, next).subscribe({
+      next: updated => {
+        this.people.update(rows => rows.map(row => row.userId === updated.userId ? updated : row));
+        this.savingId.set(null);
+      },
+      error: err => {
+        this.errorMsg.set(apiErrorMessage(err, 'Could not assign that manager.'));
+        this.savingId.set(null);
+        this.load();
+      }
     });
   }
 

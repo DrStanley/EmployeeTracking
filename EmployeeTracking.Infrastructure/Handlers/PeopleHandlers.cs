@@ -28,6 +28,7 @@ namespace EmployeeTracking.Infrastructure.Handlers
         {
             CompanyPeople.RequireCompanyAdmin(_tenant);
             var companyId = _tenant.RequireCompanyId();
+            await ManagerAssignments.AssignDefaultsAsync(_db, _userManager, companyId, ct);
             var users = await _userManager.Users
                 .Where(u => u.CompanyId == companyId)
                 .OrderBy(u => u.Email)
@@ -92,6 +93,18 @@ namespace EmployeeTracking.Infrastructure.Handlers
             CompanyPeople.RequireCompanyAdmin(_tenant);
             var user = await CompanyPeople.RequireCompanyUser(_userManager, _tenant, request.UserId);
             await PersonRoles.Assign(_userManager, _roleManager, user, request.Role);
+            if (string.Equals(request.Role, "Employee", StringComparison.OrdinalIgnoreCase)
+                && user.EmployeeId != Guid.Empty)
+            {
+                var reports = await _db.Employees
+                    .Where(e => e.ManagerId == user.EmployeeId)
+                    .ToListAsync(ct);
+                foreach (var report in reports)
+                    report.AssignManager(Guid.Empty);
+                if (reports.Count > 0)
+                    await _db.SaveChangesAsync(ct);
+            }
+            await ManagerAssignments.AssignDefaultsAsync(_db, _userManager, _tenant.RequireCompanyId(), ct);
             var roles = await _userManager.GetRolesAsync(user);
             var employees = await _db.Employees.AsNoTracking().ToListAsync(ct);
             return PersonMapper.From(user, roles, employees);
@@ -150,6 +163,9 @@ namespace EmployeeTracking.Infrastructure.Handlers
             var policy = await _db.AttendancePolicies.OrderBy(p => p.Name).FirstOrDefaultAsync(ct)
                 ?? throw new DomainException("Add an attendance policy before creating an employee.");
 
+            var managerId = await ManagerAssignments.ResolveForNewPersonAsync(
+                _db, _userManager, companyId, role, request.ManagerId, ct);
+
             var employee = Employee.Create(
                 number,
                 request.FirstName.Trim(),
@@ -157,7 +173,7 @@ namespace EmployeeTracking.Infrastructure.Handlers
                 email,
                 request.JobTitle.Trim(),
                 department.Id,
-                Guid.Empty,
+                managerId,
                 policy.Id,
                 EmploymentType.FullTime,
                 hireDate: request.HireDate);
@@ -181,9 +197,11 @@ namespace EmployeeTracking.Infrastructure.Handlers
             await _uow.Employees.AddAsync(employee, ct);
             await PtoBalances.GetOrCreateAsync(_uow, employee, PtoBalances.Today, ct);
             await _uow.SaveChangesAsync(ct);
+            await ManagerAssignments.AssignDefaultsAsync(_db, _userManager, companyId, ct);
 
             var roles = await _userManager.GetRolesAsync(user);
-            return PersonMapper.From(user, roles, new[] { employee });
+            var employees = await _db.Employees.AsNoTracking().ToListAsync(ct);
+            return PersonMapper.From(user, roles, employees);
         }
     }
 
@@ -260,6 +278,9 @@ namespace EmployeeTracking.Infrastructure.Handlers
                     user.AccountStatus, user.SuspendedUntil,
                     employee?.AccountStatus, employee?.SuspendedUntil)
                 : null;
+            var manager = employee?.ManagerId is Guid assigned
+                ? employees.FirstOrDefault(e => e.Id == assigned)
+                : null;
             return new PersonAccountDto(
                 user.Id,
                 employee?.Id ?? Guid.Empty,
@@ -270,7 +291,150 @@ namespace EmployeeTracking.Infrastructure.Handlers
                 isAdmin,
                 status.ToString(),
                 until,
-                employee?.EffectiveHireDate);
+                employee?.EffectiveHireDate,
+                employee?.ManagerId,
+                manager?.FullName);
+        }
+    }
+
+    public class SetPersonManagerHandler : IRequestHandler<SetPersonManagerCommand, PersonAccountDto>
+    {
+        private readonly UserManager<ApplicationUser> _userManager;
+        private readonly IUnitOfWork _uow;
+        private readonly AppDbContext _db;
+        private readonly ITenantContext _tenant;
+
+        public SetPersonManagerHandler(
+            UserManager<ApplicationUser> userManager,
+            IUnitOfWork uow,
+            AppDbContext db,
+            ITenantContext tenant)
+        {
+            _userManager = userManager;
+            _uow = uow;
+            _db = db;
+            _tenant = tenant;
+        }
+
+        public async Task<PersonAccountDto> Handle(SetPersonManagerCommand request, CancellationToken ct)
+        {
+            CompanyPeople.RequireCompanyAdmin(_tenant);
+            var user = await CompanyPeople.RequireCompanyUser(_userManager, _tenant, request.UserId);
+            if (await _userManager.IsInRoleAsync(user, "Admin"))
+                throw new DomainException("An admin account cannot be changed here.");
+
+            var employee = user.EmployeeId != Guid.Empty
+                ? await _uow.Employees.GetByIdAsync(user.EmployeeId, ct)
+                : await _uow.Employees.GetByEmailAsync(user.Email ?? "", ct);
+            if (employee is null)
+                throw new DomainException("That employee record was not found.");
+
+            var managerId = request.ManagerId ?? Guid.Empty;
+            if (managerId != Guid.Empty)
+            {
+                if (managerId == employee.Id)
+                    throw new DomainException("A person cannot manage themselves.");
+                if (!await ManagerAssignments.IsCompanyManagerAsync(_db, _userManager, _tenant.RequireCompanyId(), managerId, ct))
+                    throw new DomainException("Choose a manager in this company.");
+            }
+
+            employee.AssignManager(managerId);
+            _uow.Employees.Update(employee);
+            await _uow.SaveChangesAsync(ct);
+
+            var roles = await _userManager.GetRolesAsync(user);
+            var employees = await _db.Employees.AsNoTracking().ToListAsync(ct);
+            return PersonMapper.From(user, roles, employees);
+        }
+    }
+
+    public static class ManagerAssignments
+    {
+        public static async Task AssignDefaultsAsync(
+            AppDbContext db,
+            UserManager<ApplicationUser> users,
+            Guid? companyId = null,
+            CancellationToken ct = default)
+        {
+            var companyIds = companyId is Guid assigned
+                ? new List<Guid> { assigned }
+                : await db.Companies.Select(c => c.Id).ToListAsync(ct);
+
+            var changed = false;
+            foreach (var id in companyIds)
+            {
+                var managerIds = await CompanyManagerIdsAsync(db, users, id, ct);
+                if (managerIds.Count != 1)
+                    continue;
+
+                var managerId = managerIds[0];
+                var employees = await db.Employees
+                    .Where(e => e.CompanyId == id && e.IsActive && e.ManagerId == null && e.Id != managerId)
+                    .ToListAsync(ct);
+                foreach (var employee in employees)
+                {
+                    employee.AssignManager(managerId);
+                    changed = true;
+                }
+            }
+
+            if (changed)
+                await db.SaveChangesAsync(ct);
+        }
+
+        public static async Task<Guid> ResolveForNewPersonAsync(
+            AppDbContext db,
+            UserManager<ApplicationUser> users,
+            Guid companyId,
+            string role,
+            Guid? requestedManagerId,
+            CancellationToken ct)
+        {
+            if (requestedManagerId is Guid requested && requested != Guid.Empty)
+            {
+                if (!await IsCompanyManagerAsync(db, users, companyId, requested, ct))
+                    throw new DomainException("Choose a manager in this company.");
+                return requested;
+            }
+
+            if (!string.Equals(role, "Employee", StringComparison.OrdinalIgnoreCase))
+                return Guid.Empty;
+
+            var managerIds = await CompanyManagerIdsAsync(db, users, companyId, ct);
+            return managerIds.Count == 1 ? managerIds[0] : Guid.Empty;
+        }
+
+        public static async Task<bool> IsCompanyManagerAsync(
+            AppDbContext db,
+            UserManager<ApplicationUser> users,
+            Guid companyId,
+            Guid managerEmployeeId,
+            CancellationToken ct)
+        {
+            var managerIds = await CompanyManagerIdsAsync(db, users, companyId, ct);
+            return managerIds.Contains(managerEmployeeId);
+        }
+
+        private static async Task<List<Guid>> CompanyManagerIdsAsync(
+            AppDbContext db,
+            UserManager<ApplicationUser> users,
+            Guid companyId,
+            CancellationToken ct)
+        {
+            var companyUsers = await users.Users
+                .Where(u => u.CompanyId == companyId && u.EmployeeId != Guid.Empty)
+                .ToListAsync(ct);
+            var managerIds = new List<Guid>();
+            foreach (var user in companyUsers)
+            {
+                if (!await users.IsInRoleAsync(user, "Manager"))
+                    continue;
+                var employee = await db.Employees.FirstOrDefaultAsync(
+                    e => e.Id == user.EmployeeId && e.CompanyId == companyId && e.IsActive, ct);
+                if (employee is not null)
+                    managerIds.Add(employee.Id);
+            }
+            return managerIds.Distinct().ToList();
         }
     }
 

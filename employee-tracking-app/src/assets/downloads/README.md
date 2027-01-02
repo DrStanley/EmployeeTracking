@@ -1,4 +1,4 @@
-The website download links serve the versioned installer from this folder, currently `EmpTrack-Desktop-Setup-1.0.1.exe`.
+The website download links serve the versioned installer from this folder, currently `EmpTrack-Desktop-Setup-1.0.3.exe`.
 
 Build it from the desktop project:
 

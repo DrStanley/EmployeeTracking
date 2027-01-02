@@ -13,7 +13,10 @@ $procId = 0
 if ($procId -le 0) { exit 0 }
 
 try {
-  (Get-Process -Id $procId -ErrorAction Stop).ProcessName
+  $process = Get-Process -Id $procId -ErrorAction Stop
+  $description = $null
+  try { $description = $process.MainModule.FileVersionInfo.FileDescription } catch { }
+  if ($description) { $description } else { $process.ProcessName }
 } catch {
   ''
 }

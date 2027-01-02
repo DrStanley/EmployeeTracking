@@ -83,6 +83,17 @@ namespace EmployeeTracking.Tests.Unit.Domain
         }
 
         [Fact]
+        public void AssignManager_ShouldClearEmptyOrSelf()
+        {
+            var employee = CreateEmployee();
+            employee.AssignManager(Guid.NewGuid());
+            employee.AssignManager(Guid.Empty);
+            employee.ManagerId.Should().BeNull();
+            employee.AssignManager(employee.Id);
+            employee.ManagerId.Should().BeNull();
+        }
+
+        [Fact]
         public void AssignShift_ShouldSetShiftId()
         {
             var employee = CreateEmployee();

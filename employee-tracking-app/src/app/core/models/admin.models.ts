@@ -57,6 +57,8 @@ export interface PersonAccount {
   accountStatus: 'Active' | 'Suspended' | 'Deleted' | string;
   suspendedUntil?: string | null;
   hireDate?: string | null;
+  managerId?: string | null;
+  managerName?: string | null;
 }
 
 export interface AddPersonRequest {
@@ -68,6 +70,7 @@ export interface AddPersonRequest {
   jobTitle: string;
   role: 'Employee' | 'Manager';
   hireDate: string;
+  managerId?: string | null;
 }
 
 export interface PTOAccrualSettings {

@@ -57,4 +57,7 @@ export class AdminService {
   setPersonHireDate(userId: string, hireDate: string): Observable<PersonAccount> {
     return this.http.put<PersonAccount>(`${this.base}/people/${userId}/hire-date`, { hireDate });
   }
+  setPersonManager(userId: string, managerId: string | null): Observable<PersonAccount> {
+    return this.http.put<PersonAccount>(`${this.base}/people/${userId}/manager`, { managerId });
+  }
 }

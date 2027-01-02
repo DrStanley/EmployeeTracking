@@ -124,7 +124,8 @@ namespace EmployeeTracking.Domain.Entities
 
         public void SetHireDate(DateOnly hireDate) => HireDate = RequireHireDate(hireDate);
 
-        public void AssignManager(Guid managerId) => ManagerId = managerId;
+        public void AssignManager(Guid managerId)
+            => ManagerId = managerId == Guid.Empty || managerId == Id ? null : managerId;
         public void AssignShift(Guid shiftId) => ShiftId = shiftId;
         public void UpdateLocation(string location) => Location = location;
         public void Deactivate()

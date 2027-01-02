@@ -4,13 +4,36 @@ const path = require('path');
 const { execFile } = require('child_process');
 const { app, powerMonitor, screen, desktopCapturer } = require('electron');
 
+const WINDOWS_FOREGROUND_SCRIPT = `
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class EmpTrackForeground {
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+}
+"@
+$hwnd = [EmpTrackForeground]::GetForegroundWindow()
+$procId = 0
+[void][EmpTrackForeground]::GetWindowThreadProcessId($hwnd, [ref]$procId)
+if ($procId -le 0) { return }
+try {
+  $process = Get-Process -Id $procId -ErrorAction Stop
+  $description = $null
+  try { $description = $process.MainModule.FileVersionInfo.FileDescription } catch { }
+  if ($description) { $description } else { $process.ProcessName }
+} catch {
+  ''
+}
+`.trim();
+
 function foregroundScriptPath() {
   const candidates = [
     path.join(process.resourcesPath || '', 'app.asar.unpacked', 'scripts', 'foreground.ps1'),
     path.join(`${app.getAppPath()}.unpacked`, 'scripts', 'foreground.ps1'),
     path.join(app.getAppPath(), 'scripts', 'foreground.ps1')
   ];
-  return candidates.find(file => file && fs.existsSync(file)) || candidates[candidates.length - 1];
+  return candidates.find(file => file && fs.existsSync(file)) || null;
 }
 
 function deviceInfo(deviceId) {
@@ -35,17 +58,28 @@ function mapAppName(name) {
   return clean.slice(0, 100);
 }
 
-function foregroundApp() {
+function runWindowsForeground(args) {
+  return new Promise(resolve => {
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', ...args],
+      { timeout: 4000, windowsHide: true },
+      (err, stdout) => resolve(err ? '' : stdout)
+    );
+  });
+}
+
+async function foregroundApp() {
   if (process.platform === 'win32') {
+    const fromCommand = await runWindowsForeground(['-Command', WINDOWS_FOREGROUND_SCRIPT]);
+    if (String(fromCommand || '').trim()) return mapAppName(fromCommand);
+
     const script = foregroundScriptPath();
-    return new Promise(resolve => {
-      execFile(
-        'powershell.exe',
-        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script],
-        { timeout: 4000, windowsHide: true },
-        (err, stdout) => resolve(mapAppName(err ? '' : stdout))
-      );
-    });
+    if (script) {
+      const fromFile = await runWindowsForeground(['-File', script]);
+      if (String(fromFile || '').trim()) return mapAppName(fromFile);
+    }
+    return 'Unknown';
   }
 
   if (process.platform === 'darwin') {

@@ -2,7 +2,7 @@
   <div class="flex justify-between items-center" style="margin-bottom: 24px;">
     <div>
       <h1>People</h1>
-      <p class="text-secondary">Only a company admin can add, suspend, or delete people. Hire date sets the PTO anniversary. Suspend lasts for the period you choose, then the account becomes active again. Delete keeps the record, blocks sign-in, and reserves the email.</p>
+      <p class="text-secondary">Only a company admin can add, suspend, or delete people. Assign a manager so that person can review the employee's activity. Hire date sets the PTO anniversary. Suspend lasts for the period you choose, then the account becomes active again. Delete keeps the record, blocks sign-in, and reserves the email.</p>
     </div>
     <button class="btn btn-primary" (click)="openCreate()">
       <mat-icon>person_add</mat-icon> Add person
@@ -27,6 +27,7 @@
             <th>Job</th>
             <th>Hire date</th>
             <th>Role</th>
+            <th>Manager</th>
             <th>Status</th>
           </tr>
         </thead>
@@ -55,6 +56,25 @@
                     (change)="saveRole(person, $any($event.target).value)">
                     <option value="Employee">Employee</option>
                     <option value="Manager">Manager</option>
+                  </select>
+                }
+              </td>
+              <td>
+                @if (person.isAdmin) {
+                  <span class="text-muted">—</span>
+                } @else {
+                  <select
+                    class="input role-select"
+                    [ngModel]="person.managerId || ''"
+                    [ngModelOptions]="{ standalone: true }"
+                    [disabled]="savingId() === person.userId"
+                    (ngModelChange)="saveManager(person, $event)">
+                    <option value="">No manager</option>
+                    @for (manager of managers(); track manager.employeeId) {
+                      @if (manager.employeeId !== person.employeeId) {
+                        <option [ngValue]="manager.employeeId">{{ manager.fullName || manager.email }}</option>
+                      }
+                    }
                   </select>
                 }
               </td>
@@ -131,6 +151,15 @@
             <select formControlName="role" class="input">
               <option value="Employee">Employee</option>
               <option value="Manager">Manager</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Manager</label>
+            <select formControlName="managerId" class="input">
+              <option value="">No manager</option>
+              @for (manager of managers(); track manager.employeeId) {
+                <option [value]="manager.employeeId">{{ manager.fullName || manager.email }}</option>
+              }
             </select>
           </div>
           <button type="submit" class="btn btn-primary btn-full">Add person</button>

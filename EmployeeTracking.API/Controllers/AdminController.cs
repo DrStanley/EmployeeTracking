@@ -244,6 +244,11 @@ namespace EmployeeTracking.API.Controllers
             string userId, [FromBody] SetPersonHireDateRequest request, CancellationToken ct)
             => Ok(await _mediator.Send(new SetPersonHireDateCommand(userId, request.HireDate), ct));
 
+        [HttpPut("people/{userId}/manager")]
+        public async Task<IActionResult> SetPersonManager(
+            string userId, [FromBody] SetPersonManagerRequest request, CancellationToken ct)
+            => Ok(await _mediator.Send(new SetPersonManagerCommand(userId, request.ManagerId), ct));
+
         [HttpPost("people")]
         public async Task<IActionResult> AddPerson(
             [FromBody] AddPersonCommand command, CancellationToken ct)

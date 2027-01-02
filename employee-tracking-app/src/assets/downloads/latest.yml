@@ -1,8 +1,8 @@
-version: 1.0.1
+version: 1.0.3
 files:
-  - url: EmpTrack-Desktop-Setup-1.0.1.exe
-    sha512: YKefd6h7wSVTvLqILljp8/bXAFGGXXyCLUNK6ua3RP9+oRRketHklu+KTU7Hjsz9yW4N02wxbrOWm/xVG7UnBg==
-    size: 82018447
-path: EmpTrack-Desktop-Setup-1.0.1.exe
-sha512: YKefd6h7wSVTvLqILljp8/bXAFGGXXyCLUNK6ua3RP9+oRRketHklu+KTU7Hjsz9yW4N02wxbrOWm/xVG7UnBg==
-releaseDate: '2026-12-31T08:34:41.884Z'
+  - url: EmpTrack-Desktop-Setup-1.0.3.exe
+    sha512: M8w3wWCfafDrblnlZ+OXmPJl/ActjLtC0VPfwVnbm3H0QDMTE10TH8brsCCjHkuyYusBfLmanYuR4Y5UFdHRqg==
+    size: 82019543
+path: EmpTrack-Desktop-Setup-1.0.3.exe
+sha512: M8w3wWCfafDrblnlZ+OXmPJl/ActjLtC0VPfwVnbm3H0QDMTE10TH8brsCCjHkuyYusBfLmanYuR4Y5UFdHRqg==
+releaseDate: '2027-01-02T01:29:10.756Z'

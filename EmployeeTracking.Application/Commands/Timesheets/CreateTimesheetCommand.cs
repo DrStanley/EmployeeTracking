@@ -1,4 +1,4 @@
-﻿using EmployeeTracking.Application.DTOs;
+using EmployeeTracking.Application.DTOs;
 using MediatR;
 
 namespace EmployeeTracking.Application.Commands.Timesheets

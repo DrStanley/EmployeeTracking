@@ -1,7 +1,7 @@
 {
   "name": "emptrack-desktop",
   "productName": "EmpTrack Desktop",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "EmpTrack desktop agent for clock-in, screen snapshots, and app hours",
   "main": "src/main/main.js",
   "author": "EmpTrack",
